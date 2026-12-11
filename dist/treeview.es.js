@@ -345,7 +345,8 @@ var h = class {
 	initialize() {
 		try {
 			if (!this.isBootstrapped) throw Error("Cannot initialize a component before it has been bootstrapped.");
-			if (!this._validate()) throw Error(`${this.scope} ${this.name}: Cannot initialize component. The following errors have been found:\n - ${this.errors.map((e) => e.message).join("\n - ")}`);
+			if (!this._validate()) throw Error(`${this.scope} ${this.name}: Cannot initialize component. The following errors have been found:
+ - ${this.errors.map((e) => e.message).join("\n - ")}`);
 			p(this.initializeClass, this.rootDOMElement), this._dispatchEvent("preinitialize", this.rootDOMElement), this._generateKey(), this._setDOMElements(), this._setIds(), this._setAriaAttributes(), this._setCustomProps(), this._createChildElements(), this._handleFocus(), this._handleHover(), this._handleClick(), this._handleKeydown(), this._handleKeyup(), this._dispatchEvent("initialize", this.rootDOMElement), this._store(), m(this.initializeClass, this.rootDOMElement), this._initialized = !0, this._dispatchEvent("postinitialize", this.rootDOMElement);
 		} catch (e) {
 			this._valid = !1, console.error(e);
