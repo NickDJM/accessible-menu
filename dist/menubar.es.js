@@ -360,7 +360,8 @@ var m = class e {
 		this._dom.menu = e, this._dom.controller = o, this._dom.container = s, this._selectors.menuItems = t, this._selectors.menuLinks = n, this._selectors.submenuItems = r, this._selectors.submenuToggles = i, this._selectors.submenus = a, this._elements.menuItems = [], this._elements.submenuToggles = [], this._elements.controller = null, this._elements.parentMenu = h, this._elements.rootMenu = m ? this : null, this._openClass = c || "", this._closeClass = l || "", this._transitionClass = u || "", this._transitionDuration = d, this._openDuration = f, this._closeDuration = p, this._prefix = b || "", this._key = x || "", this._root = m, this._hoverType = g, this._hoverDelay = _, this._enterDelay = v, this._leaveDelay = y;
 	}
 	initialize() {
-		if (!this._validate()) throw Error(`AccessibleMenu: cannot initialize menu. The following errors have been found:\n - ${this.errors.join("\n - ")}`);
+		if (!this._validate()) throw Error(`AccessibleMenu: cannot initialize menu. The following errors have been found:
+ - ${this.errors.join("\n - ")}`);
 		if (this.elements.rootMenu === null && this._findRootMenu(this), this._generateKey(), this._setDOMElements(), this.isTopLevel) {
 			if (this._setIds(), this.dom.controller && this.dom.container) {
 				let e = new this._MenuToggleType({
@@ -506,14 +507,12 @@ var m = class e {
 		r("boolean", { hasOpened: e }), this._hasOpened !== e && (this._hasOpened = e);
 	}
 	_validate() {
-		let t = !0, o;
-		o = this._dom.container !== null || this._dom.controller !== null ? n(HTMLElement, {
+		let t = !0, o, s;
+		if ((o = this._dom.container !== null || this._dom.controller !== null ? n(HTMLElement, {
 			menuElement: this._dom.menu,
 			controllerElement: this._dom.controller,
 			containerElement: this._dom.container
-		}) : n(HTMLElement, { menuElement: this._dom.menu }), o.status || (this._errors.push(o.error.message), t = !1);
-		let s;
-		if (s = this._selectors.submenuItems === "" ? i({
+		}) : n(HTMLElement, { menuElement: this._dom.menu })).status || (this._errors.push(o.error.message), t = !1), (s = this._selectors.submenuItems === "" ? i({
 			menuItemSelector: this._selectors.menuItems,
 			menuLinkSelector: this._selectors.menuLinks
 		}) : i({
@@ -522,7 +521,7 @@ var m = class e {
 			submenuItemSelector: this._selectors.submenuItems,
 			submenuToggleSelector: this._selectors.submenuToggles,
 			submenuSelector: this._selectors.submenus
-		}), s.status || (this._errors.push(s.error.message), t = !1), this._openClass !== "") {
+		})).status || (this._errors.push(s.error.message), t = !1), this._openClass !== "") {
 			let e = a({ openClass: this._openClass });
 			e.status || (this._errors.push(e.error.message), t = !1);
 		}
@@ -680,11 +679,11 @@ var m = class e {
 			e.dom.link.addEventListener("pointerenter", (n) => {
 				n.pointerType !== "pen" && n.pointerType !== "touch" && (this.hoverType === "on" ? (this.currentEvent = "mouse", this.elements.rootMenu.blurChildren(), this.focusChild(t), e.isSubmenuItem && (this.enterDelay > 0 ? (this._clearTimeout(), this._setTimeout(() => {
 					e.elements.toggle.preview();
-				}, this.enterDelay)) : e.elements.toggle.preview())) : this.hoverType === "dynamic" && (this.currentChild = t, this.isTopLevel && this.focusState === "none" || (this.currentEvent = "mouse", this.elements.rootMenu.blurChildren(), this.focusCurrentChild()), (!this.isTopLevel || this.hasOpened) && (this.currentEvent = "mouse", this.elements.rootMenu.blurChildren(), this.focusCurrentChild(), e.isSubmenuItem ? this.enterDelay > 0 ? (this._clearTimeout(), this._setTimeout(() => {
+				}, this.enterDelay)) : e.elements.toggle.preview())) : this.hoverType === "dynamic" && (this.currentChild = t, this.isTopLevel && this.focusState === "none" || (this.currentEvent = "mouse", this.elements.rootMenu.blurChildren(), this.focusCurrentChild()), !this.isTopLevel || this.hasOpened) && (this.currentEvent = "mouse", this.elements.rootMenu.blurChildren(), this.focusCurrentChild(), e.isSubmenuItem ? this.enterDelay > 0 ? (this._clearTimeout(), this._setTimeout(() => {
 					e.elements.toggle.preview();
 				}, this.enterDelay)) : e.elements.toggle.preview() : this.enterDelay > 0 ? (this._clearTimeout(), this._setTimeout(() => {
 					this.closeChildren();
-				}, this.enterDelay)) : this.closeChildren())));
+				}, this.enterDelay)) : this.closeChildren()));
 			}), e.isSubmenuItem && (e.dom.item.addEventListener("pointerleave", (t) => {
 				t.pointerType !== "pen" && t.pointerType !== "touch" && (this.hoverType === "on" ? this.leaveDelay > 0 ? (this._clearTimeout(), this._setTimeout(() => {
 					this.currentEvent = "mouse", e.elements.toggle.close();
@@ -912,7 +911,7 @@ var m = class e {
 		let t = e.toLowerCase(), n = this.currentChild + 1, r = !1;
 		for (; !r && n < this.elements.menuItems.length;) {
 			let e;
-			e = this.elements.menuItems[n].dom.item.innerText ? this.elements.menuItems[n].dom.item.innerText : this.elements.menuItems[n].dom.item.textContent, e = e.replace(/[\s]/g, "").toLowerCase().charAt(0), e === t && (r = !0, this.focusChild(n)), n++;
+			e = this.elements.menuItems[n].dom.item.innerText ? this.elements.menuItems[n].dom.item.innerText : this.elements.menuItems[n].dom.item.textContent, (e = e.replace(/[\s]/g, "").toLowerCase().charAt(0)) === t && (r = !0, this.focusChild(n)), n++;
 		}
 	}
 };
