@@ -21,7 +21,7 @@ updates:
     assignees:
       - "NickDJM"
     commit-message:
-      prefix: "build"
+      prefix: "ci"
   - package-ecosystem: "npm"
     directory: "/"
     target-branch: "5.x"
@@ -43,4 +43,4 @@ updates:
     assignees:
       - "NickDJM"
     commit-message:
-      prefix: "build"
+      prefix: "ci"
