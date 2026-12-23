@@ -1,40 +1,24 @@
-/* global BaseMenu, BaseMenuToggle */
+import Component from "@accessible-ecosystem/core";
+import BaseMenu from "./_baseMenu.js";
+import BaseMenuToggle from "./_baseMenuToggle.js";
+import {
+  isValidInstance,
+  isValidType,
+} from "@accessible-ecosystem/core/validate.js";
 
 /**
  * A basic navigation link contained inside of a BaseMenu.
+ *
+ * @extends Component
  */
-class BaseMenuItem {
-  /**
-   * The DOM elements within the menu item.
-   *
-   * @protected
-   *
-   * @type {Object<HTMLElement>}
-   *
-   * @property {HTMLElement} item - The menu item.
-   * @property {HTMLElement} link - The menu item's link.
-   */
-  _dom = {
-    item: null,
-    link: null,
-  };
-
-  /**
-   * The declared accessible-menu elements within the menu item.
-   *
-   * @protected
-   *
-   * @type {Object<BaseMenu, BaseMenuToggle>}
-   *
-   * @property {BaseMenu}        parentMenu - The menu containing this menu item.
-   * @property {?BaseMenu}       childMenu  - The menu contained within this menu item.
-   * @property {?BaseMenuToggle} toggle     - The menu toggle within this menu item that controls the `childMenu`.
-   */
-  _elements = {
-    parentMenu: null,
-    childMenu: null,
-    toggle: null,
-  };
+class BaseMenuItem extends Component {
+  _scope = "AccessibleMenu";
+  _name = "MenuItem";
+  _eventPrefix = "accessibleMenu";
+  _storageKey = "menuItems";
+  _shouldStore = false;
+  _rootDOMElement = "item";
+  _protectedDOMElements = ["item", "link"];
 
   /**
    * A flag marking a submenu item.
@@ -55,6 +39,7 @@ class BaseMenuItem {
    * @param {boolean}         [options.isSubmenuItem = false] - A flag to mark if the menu item is controlling a submenu.
    * @param {?BaseMenu}       [options.childMenu = null]      - The child menu.
    * @param {?BaseMenuToggle} [options.toggle = null]         - The controller for the child menu.
+   * @param {?BaseMenuItem}   [options.submenuSibling = null] - The separate menu item that controls the submenu beside this link.
    */
   constructor({
     menuItemElement,
@@ -63,7 +48,15 @@ class BaseMenuItem {
     isSubmenuItem = false,
     childMenu = null,
     toggle = null,
+    submenuSibling = null,
   }) {
+    super({
+      prefix: "am-",
+      initializeClass: "",
+      bootstrap: false,
+      initialize: false,
+    });
+
     // Set DOM elements.
     this._dom.item = menuItemElement;
     this._dom.link = menuLinkElement;
@@ -72,39 +65,152 @@ class BaseMenuItem {
     this._elements.parentMenu = parentMenu;
     this._elements.childMenu = childMenu;
     this._elements.toggle = toggle;
+    this._elements.sibling = submenuSibling;
 
     this._submenu = isSubmenuItem;
+    this._bootstrap();
   }
 
   /**
-   * Initialize the menu item.
+   * Registers the menu item's validation event listener.
+   *
+   * Validation checks the required DOM elements, submenu flag, parent menu,
+   * child menu, submenu toggle, and sibling menu item.
+   *
+   * @protected
    */
-  initialize() {}
+  _registerEvents() {
+    super._registerEvents();
+    this._addInternalEventListener(this.getEventName("validate"), (event) => {
+      if (event.detail.component !== this) return;
 
-  /**
-   * The DOM elements within the menu item.
-   *
-   * @readonly
-   *
-   * @type {Object<HTMLElement>}
-   *
-   * @see _dom
-   */
-  get dom() {
-    return this._dom;
+      // DOM checks.
+      // Check for null elements, which Component validation allows.
+      const domElements = {};
+
+      for (const name of ["item", "link"]) {
+        if (this.dom[name] === null) {
+          domElements[`${name}Element`] = this.dom[name];
+        }
+      }
+
+      // Check the required DOM elements.
+      const domChecks = isValidInstance(HTMLElement, domElements, {
+        shouldThrow: false,
+      });
+
+      // Handle DOM check failure.
+      if (!domChecks.status) {
+        this._errors = [...this._errors, ...domChecks.errors];
+        this._valid = false;
+      }
+
+      // Boolean checks.
+      const booleans = {
+        isSubmenuItem: this._submenu,
+      };
+
+      // Check the booleans.
+      const booleanChecks = isValidType("boolean", booleans, {
+        shouldThrow: false,
+      });
+
+      // Handle boolean check failure.
+      if (!booleanChecks.status) {
+        this._errors = [...this._errors, ...booleanChecks.errors];
+        this._valid = false;
+      }
+
+      // Menu checks.
+      const menus = {
+        parentMenu: this.elements.parentMenu,
+      };
+
+      if (this.elements.childMenu !== null || this.isSubmenuItem) {
+        menus.childMenu = this.elements.childMenu;
+      }
+
+      // Check the menu relationships.
+      const menuChecks = isValidInstance(BaseMenu, menus, {
+        shouldThrow: false,
+      });
+
+      // Handle menu check failure.
+      if (!menuChecks.status) {
+        this._errors = [...this._errors, ...menuChecks.errors];
+        this._valid = false;
+      }
+
+      // Check the separate menu item that controls this link's submenu.
+      // Most menu items do not have a separate toggle, so their sibling is null.
+      if (this.elements.sibling !== null) {
+        const siblingChecks = isValidInstance(
+          BaseMenuItem,
+          { submenuSibling: this.elements.sibling },
+          { shouldThrow: false }
+        );
+
+        // Handle sibling check failure.
+        if (!siblingChecks.status) {
+          this._errors = [...this._errors, ...siblingChecks.errors];
+          this._valid = false;
+        }
+      }
+
+      // Toggle checks.
+      if (this.elements.toggle !== null || this.isSubmenuItem) {
+        const toggleChecks = isValidInstance(
+          BaseMenuToggle,
+          { toggle: this.elements.toggle },
+          { shouldThrow: false }
+        );
+
+        // Handle toggle check failure.
+        if (!toggleChecks.status) {
+          this._errors = [...this._errors, ...toggleChecks.errors];
+          this._valid = false;
+        }
+      }
+    });
   }
 
   /**
-   * The declared accessible-menu elements within the menu item.
+   * The last event triggered anywhere in the menu tree.
+   *
+   * Reads and updates the root menu's value.
+   *
+   * @type {string}
+   */
+  get currentEvent() {
+    const menu = this.elements.parentMenu;
+    const rootMenu = menu?.elements.rootMenu || menu;
+
+    return rootMenu ? rootMenu.currentEvent : super.currentEvent;
+  }
+
+  set currentEvent(value) {
+    const menu = this.elements.parentMenu;
+    const rootMenu = menu?.elements.rootMenu || menu;
+
+    if (rootMenu) {
+      rootMenu.currentEvent = value;
+    } else {
+      super.currentEvent = value;
+    }
+  }
+
+  /**
+   * A flag to check if the root menu allows the menu item to be focused in the DOM.
    *
    * @readonly
    *
-   * @type {Object<BaseMenu, BaseMenuToggle>}
-   *
-   * @see _elements
+   * @type {boolean}
    */
-  get elements() {
-    return this._elements;
+  get shouldFocus() {
+    const menu = this.elements.parentMenu;
+    const rootMenu = menu?.elements.rootMenu || menu;
+
+    return rootMenu ? rootMenu.shouldFocus : super.shouldFocus;
   }
 
   /**
@@ -121,16 +227,47 @@ class BaseMenuItem {
   }
 
   /**
+   * Sets the component ID to the menu item's existing ID.
+   *
+   * @protected
+   */
+  _setIds() {
+    this._id = this.dom.item.id;
+  }
+
+  /**
    * Focuses the menu item's link if the parent menu's
    * shouldFocus value is `true`.
+   *
+   * Cancels pending focus if the item is blurred or disposed of. Before focusing
+   * the link, checks that focus has not moved away or left the parent menu.
    *
    * @public
    */
   focus() {
-    if (this.elements.parentMenu.shouldFocus) {
-      requestAnimationFrame(() => {
+    this.focusState = "self";
+
+    this._cancelAnimationFrame("focus");
+
+    if (this.shouldFocus) {
+      const focusedElement = document.activeElement;
+      const parentFocusState = this.elements.parentMenu.focusState;
+
+      this._requestAnimationFrame(() => {
+        // Keep focus where it is if another action has moved it elsewhere.
+        // Blurring the previous item can leave focus on the document body.
+        if (
+          this.focusState !== "self" ||
+          this.elements.parentMenu.focusState !== parentFocusState ||
+          !this.shouldFocus ||
+          (document.activeElement !== focusedElement &&
+            document.activeElement !== document.body)
+        ) {
+          return;
+        }
+
         this.dom.link.focus();
-      });
+      }, "focus");
     }
   }
 
@@ -141,10 +278,14 @@ class BaseMenuItem {
    * @public
    */
   blur() {
-    if (this.elements.parentMenu.shouldFocus) {
-      requestAnimationFrame(() => {
+    this._cancelAnimationFrame("focus");
+
+    this.focusState = "none";
+
+    if (this.shouldFocus) {
+      this._requestAnimationFrame(() => {
         this.dom.link.blur();
-      });
+      }, "blur");
     }
   }
 }

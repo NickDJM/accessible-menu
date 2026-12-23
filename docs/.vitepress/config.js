@@ -23,13 +23,13 @@ export default defineConfig({
         "AI_CONTRIBUTIONS.md": "/community/ai-contributions",
         "ACCESSIBILITY.md": "/community/accessibility",
         "../AGENTS.md":
-          "https://github.com/NickDJM/accessible-menu/blob/4.x/AGENTS.md",
+          "https://github.com/NickDJM/accessible-menu/blob/5.x/AGENTS.md",
         ".github/CONTRIBUTING.md": "/community/contributing",
         ".github/AI_CONTRIBUTIONS.md": "/community/ai-contributions",
         ".github/ACCESSIBILITY.md": "/community/accessibility",
         "../docs/browser-support.md": "/browser-support",
         "../LICENSE":
-          "https://github.com/NickDJM/accessible-menu/blob/4.x/LICENSE",
+          "https://github.com/NickDJM/accessible-menu/blob/5.x/LICENSE",
       };
       const renderLink = md.renderer.rules.link_open;
 
@@ -81,7 +81,7 @@ export default defineConfig({
           },
           {
             text: "Changelog",
-            link: "https://github.com/nickdjm/accessible-menu/blob/4.x/CHANGELOG.md",
+            link: "https://github.com/nickdjm/accessible-menu/blob/5.x/CHANGELOG.md",
           },
           {
             text: "Contributing",
@@ -131,6 +131,10 @@ export default defineConfig({
               text: "Opening and Closing the Menu",
               link: "/opening-and-closing",
             },
+            {
+              text: "Automatic Opening and Closing",
+              link: "/automatic-opening-and-closing",
+            },
             { text: "Hover Types", link: "/hover-types" },
             { text: "Hover Delay", link: "/hover-delay" },
             {
@@ -142,6 +146,15 @@ export default defineConfig({
         {
           text: "Other Topics",
           items: [
+            {
+              text: "Separate links and toggles in submenus",
+              link: "/submenu-toggle-buttons",
+            },
+            {
+              text: "Separators",
+              link: "/separators",
+            },
+            { text: "Custom menu classes", link: "/custom-menu-classes" },
             { text: "Global Menu Storage", link: "/global-menu-storage" },
             { text: "Bootstrap support", link: "/bootstrap-support" },
             { text: "Drupal support", link: "/drupal-support" },
@@ -281,6 +294,15 @@ export default defineConfig({
           ],
         },
         {
+          text: "Storage",
+          items: [
+            {
+              text: "StorageManager",
+              link: "/api/storage-manager",
+            },
+          ],
+        },
+        {
           text: "Validation",
           items: [
             {
@@ -297,7 +319,7 @@ export default defineConfig({
             },
             {
               text: "isQuerySelector",
-              link: "/api/validation#isQuerySelector",
+              link: "/api/validation#isqueryselector",
             },
             {
               text: "isValidClassList",

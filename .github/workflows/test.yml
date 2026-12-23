@@ -18,7 +18,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: "^24.22.3"
 
       - name: Install modules
         run: npm ci
@@ -34,7 +34,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: "^24.22.3"
 
       - name: Install modules
         run: npm ci
@@ -51,7 +51,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: "^24.22.3"
 
       - name: Install modules
         run: npm ci
@@ -68,10 +68,10 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: "^24.22.3"
 
       - name: Install modules
         run: npm ci
 
       - name: Run unit tests
-        run: npm run test:run
+        run: npm run test:unit

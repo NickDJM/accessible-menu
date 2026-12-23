@@ -1,0 +1,20 @@
+{
+  "cSpell.words": [
+    "postchangelog",
+    "postcollapse",
+    "postexpand",
+    "postinitialize",
+    "postlock",
+    "postunlock",
+    "postvalidate",
+    "prechangelog",
+    "precollapse",
+    "preexpand",
+    "preinitialize",
+    "prelock",
+    "preunlock",
+    "prevalidate",
+    "unstub",
+    "vitest"
+  ]
+}

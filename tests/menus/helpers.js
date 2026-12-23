@@ -3,10 +3,10 @@
  * Helper functions for testing menus.
  */
 
-/* global BaseMenu PropertyDescriptor */
+/* global PropertyDescriptor */
 /* eslint-disable jsdoc/reject-any-type */
 
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 
 /**
  * Extends jsdom MouseEvent class as PointerEvent class
@@ -20,37 +20,6 @@ export class PointerEvent extends window.MouseEvent {
       this.button = props.button;
     }
   }
-}
-
-/**
- * Initialize a menu for testing.
- *
- * This is required because BaseMenu does not auto-initialize.
- *
- * @param {BaseMenu} menu - The menu to initialize.
- */
-export function initializeMenu(menu) {
-  // Initialize the menu and its children.
-  menu.initialize();
-
-  menu.elements.menuItems.forEach((item) => {
-    item.initialize();
-  });
-  menu.elements.submenuToggles.forEach((toggle) => {
-    initializeMenu(toggle.elements.controlledMenu);
-    toggle.initialize();
-  });
-
-  // Initialize the menu's controller if it is a top-level menu.
-  if (menu.isTopLevel && menu.elements.controller) {
-    menu.elements.controller.initialize();
-  }
-
-  menu._handleFocus();
-  menu._handleClick();
-  menu._handleHover();
-  menu._handleKeydown();
-  menu._handleKeyup();
 }
 
 /**
@@ -72,25 +41,20 @@ export function wait(delay) {
  * @return {PointerEvent}           - The event that was triggered.
  */
 export function simulatePointerEvent(eventType, element, options = {}) {
-  try {
-    const event = new PointerEvent(eventType, {
-      bubbles: true,
-      cancelable: true,
-    });
+  const event = new PointerEvent(eventType, {
+    bubbles: true,
+    cancelable: true,
+  });
 
-    // Manually assign read-only properties after the event is created
-    Object.keys(options).forEach((key) => {
-      if (key in event) {
-        Object.defineProperty(event, key, { value: options[key] });
-      }
-    });
+  // Manually assign read-only properties after the event is created
+  Object.keys(options).forEach((key) => {
+    if (key in event) {
+      Object.defineProperty(event, key, { value: options[key] });
+    }
+  });
 
-    element.dispatchEvent(event);
-    return event;
-  } catch (error) {
-    console.error(error);
-    return error;
-  }
+  element.dispatchEvent(event);
+  return event;
 }
 
 /**
@@ -102,18 +66,13 @@ export function simulatePointerEvent(eventType, element, options = {}) {
  * @return {KeyboardEvent}           - The event that was triggered.
  */
 export function simulateKeyboardEvent(eventType, element, options = {}) {
-  try {
-    const event = new KeyboardEvent(eventType, {
-      bubbles: true,
-      cancelable: true,
-      ...options,
-    });
-    element.dispatchEvent(event);
-    return event;
-  } catch (error) {
-    console.error(error);
-    return error;
-  }
+  const event = new KeyboardEvent(eventType, {
+    bubbles: true,
+    cancelable: true,
+    ...options,
+  });
+  element.dispatchEvent(event);
+  return event;
 }
 
 /**
@@ -124,10 +83,15 @@ export function simulateKeyboardEvent(eventType, element, options = {}) {
  * @return {PropertyDescriptor} - The property descriptor.
  */
 export function getDescriptor(proto, prop) {
-  return (
-    Object.getOwnPropertyDescriptor(proto, prop) ||
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(proto), prop)
-  );
+  while (proto !== null) {
+    const descriptor = Object.getOwnPropertyDescriptor(proto, prop);
+
+    if (descriptor) return descriptor;
+
+    proto = Object.getPrototypeOf(proto);
+  }
+
+  return undefined;
 }
 
 /**
@@ -158,4 +122,32 @@ export function expectInheritedSetter(derivative, base, prop) {
   const derivativeDescriptor = getDescriptor(derivative, prop);
 
   return expect(derivativeDescriptor.set).toBe(baseDescriptor.set);
+}
+
+/**
+ * Creates a matchMedia mock with event listener tracking.
+ *
+ * @param  {boolean} [matches = false] - The initial match state.
+ * @return {{matchMedia: Function, mql: object, listeners: Set<Function>}} - Mock setup.
+ */
+export function setupMatchMedia(matches = false) {
+  const listeners = new Set();
+  const mql = {
+    matches,
+    media: "",
+    addEventListener: vi.fn((type, listener) => {
+      if (type === "change") {
+        listeners.add(listener);
+      }
+    }),
+    removeEventListener: vi.fn((type, listener) => {
+      listeners.delete(listener);
+    }),
+  };
+  const matchMedia = vi.fn((query) => {
+    mql.media = query;
+    return mql;
+  });
+
+  return { matchMedia, mql, listeners };
 }

@@ -1,7 +1,10 @@
 import BaseMenu from "./_baseMenu.js";
 import TreeviewItem from "./treeviewItem.js";
 import TreeviewToggle from "./treeviewToggle.js";
-import { keyPress, preventEvent } from "./eventHandlers.js";
+import {
+  keyPress,
+  preventEvent,
+} from "@accessible-ecosystem/core/eventHelpers.js";
 
 /**
  * An accessible treeview navigation in the DOM.
@@ -23,6 +26,24 @@ import { keyPress, preventEvent } from "./eventHandlers.js";
  * });
  */
 class Treeview extends BaseMenu {
+  /**
+   * Keep expanded branches available when keyboard focus leaves the tree.
+   *
+   * @protected
+   *
+   * @type {boolean}
+   */
+  _collapseChildrenOnBlur = false;
+
+  /**
+   * Keep expanded branches available after a navigation link is activated.
+   *
+   * @protected
+   *
+   * @type {boolean}
+   */
+  _collapseChildrenOnActivation = false;
+
   /**
    * The class to use when generating submenus.
    *
@@ -51,97 +72,118 @@ class Treeview extends BaseMenu {
   _MenuToggleType = TreeviewToggle;
 
   /**
-   * Keep expanded branches available when keyboard focus leaves the tree.
-   *
-   * @protected
-   *
-   * @type {boolean}
-   */
-  _closeChildrenOnBlur = false;
-
-  /**
-   * Keep expanded branches available after a navigation link is activated.
-   *
-   * @protected
-   *
-   * @type {boolean}
-   */
-  _closeChildrenOnActivation = false;
-
-  /**
    * Constructs a new `Treeview`.
    *
-   * @param {object}             options                                    - The options for generating the menu.
-   * @param {HTMLElement}        options.menuElement                        - The menu element in the DOM.
-   * @param {string}             [options.menuItemSelector = li]            - The query selector string for menu items.
-   * @param {string}             [options.menuLinkSelector = a]             - The query selector string for menu links.
-   * @param {string}             [options.submenuItemSelector = li:has(ul)] - The query selector string for menu items containing submenus.
-   * @param {string}             [options.submenuToggleSelector = a]        - The query selector string for submenu toggle buttons/links.
-   * @param {string}             [options.submenuSelector = ul]             - The query selector string for submenus.
-   * @param {?HTMLElement}       [options.controllerElement = null]         - The element controlling the menu in the DOM.
-   * @param {?HTMLElement}       [options.containerElement = null]          - The element containing the menu in the DOM.
-   * @param {?(string|string[])} [options.openClass = show]                 - The class to apply when a menu is "open".
-   * @param {?(string|string[])} [options.closeClass = hide]                - The class to apply when a menu is "closed".
-   * @param {?(string|string[])} [options.transitionClass = transitioning]  - The class to apply when a menu is transitioning between "open" and "closed" states.
-   * @param {number}             [options.transitionDuration = 250]         - The duration of the transition between "open" and "closed" states (in milliseconds).
-   * @param {number}             [options.openDuration = -1]         - The duration of the transition from "closed" to "open" states (in milliseconds).
-   * @param {number}             [options.closeDuration = -1]         - The duration of the transition from "open" to "closed" states (in milliseconds).
-   * @param {boolean}            [options.isTopLevel = true]                - A flag to mark the root menu.
-   * @param {?Treeview}          [options.parentMenu = null]                - The parent menu to this menu.
-   * @param {string}             [options.hoverType = off]                  - The type of hoverability a menu has.
-   * @param {number}             [options.hoverDelay = 250]                 - The delay for opening and closing menus if the menu is hoverable (in milliseconds).
-   * @param {number}             [options.enterDelay = -1]                  - The delay for opening a menu if the menu is focusable (in milliseconds).
-   * @param {number}             [options.leaveDelay = -1]                  - The delay for closing a menu if the menu is focusable (in milliseconds).
-   * @param {?string}            [options.prefix = am-]                     - The prefix to use for CSS custom properties.
-   * @param {?string}            [options.key = null]                       - The key used to generate IDs throughout the menu.
-   * @param {boolean}            [options.initialize = true]                - A flag to initialize the menu immediately upon creation.
+   * @param {object}             options                                     - The options for generating the menu.
+   * @param {HTMLElement}        options.menuElement                         - The menu element in the DOM.
+   * @param {string}             [options.menuItemsSelector = li]            - The query selector string for menu items.
+   * @param {string}             [options.menuLinksSelector = a]             - The query selector string for menu links.
+   * @param {string}             [options.submenuItemsSelector = li:has(ul)] - The query selector string for menu items containing submenus.
+   * @param {string}             [options.submenuTogglesSelector = a]        - The query selector string for submenu toggle buttons/links.
+   * @param {?string}            [options.submenuSubtogglesSelector = null]  - The query selector string for submenu toggles below the top level. If null, submenuTogglesSelector is used.
+   * @param {?string}            [options.submenuTriggersSelector = null]    - The query selector for a trigger inside each submenu toggle. If empty, null, or unmatched, each toggle acts as its own trigger.
+   * @param {string}             [options.submenusSelector = ul]             - The query selector string for submenus.
+   * @param {?HTMLElement}       [options.controllerElement = null]          - The element controlling the menu in the DOM.
+   * @param {?HTMLElement}       [options.containerElement = null]           - The element containing the menu in the DOM.
+   * @param {?(string|string[])} [options.initializeClass = initializing]    - The class(es) to apply when the menu is initializing.
+   * @param {?(string|string[])} [options.expandClass = show]                - The class to apply when a menu is expanded.
+   * @param {?(string|string[])} [options.collapseClass = hide]              - The class to apply when a menu is collapsed.
+   * @param {?(string|string[])} [options.transitionClass = transitioning]   - The class to apply when a menu is transitioning between expanded and collapsed states.
+   * @param {number}             [options.transitionDuration = 250]          - The duration of the transition between expanded and collapsed states (in milliseconds).
+   * @param {number}             [options.expandDuration = -1]               - The duration of the transition from collapsed to expanded states (in milliseconds).
+   * @param {number}             [options.collapseDuration = -1]             - The duration of the transition from expanded to collapsed states (in milliseconds).
+   * @param {boolean}            [options.isTopLevel = true]                 - A flag to mark the root menu.
+   * @param {?Treeview}          [options.parentMenu = null]                 - The parent menu to this menu.
+   * @param {string}             [options.hoverType = off]                   - The type of hoverability a menu has.
+   * @param {number}             [options.hoverDelay = 250]                  - The delay for expanding and collapsing menus if the menu is hoverable (in milliseconds).
+   * @param {number}             [options.enterDelay = -1]                   - The delay for expanding a menu if the menu is hoverable (in milliseconds).
+   * @param {number}             [options.leaveDelay = -1]                   - The delay for collapsing a menu if the menu is hoverable (in milliseconds).
+   * @param {string}             [options.breakpoint = '']                   - The breakpoint used to generate the root controller's media query.
+   * @param {string}             [options.mediaQuery = '']                   - The media query used to trigger the root controller's media query list events.
+   * @param {boolean}            [options.expandInsideBreakpoint = false]    - A flag to expand the controlled menu when the media query matches.
+   * @param {boolean}            [options.expandOutsideBreakpoint = false]   - A flag to expand the controlled menu when the media query does not match.
+   * @param {boolean}            [options.collapseInsideBreakpoint = false]  - A flag to collapse the controlled menu when the media query matches.
+   * @param {boolean}            [options.collapseOutsideBreakpoint = false] - A flag to collapse the controlled menu when the media query does not match.
+   * @param {boolean}            [options.lockInsideBreakpoint = false]      - A flag to lock the controller when the media query matches.
+   * @param {boolean}            [options.lockOutsideBreakpoint = false]     - A flag to lock the controller when the media query does not match.
+   * @param {boolean}            [options.unlockInsideBreakpoint = false]    - A flag to unlock the controller when the media query matches.
+   * @param {boolean}            [options.unlockOutsideBreakpoint = false]   - A flag to unlock the controller when the media query does not match.
+   * @param {?string}            [options.prefix = am-]                      - The prefix to use for CSS custom properties.
+   * @param {?string}            [options.key = null]                        - The key used to generate IDs throughout the menu.
+   * @param {boolean}            [options.initialize = true]                 - A flag to initialize the menu immediately upon creation.
    */
   constructor({
     menuElement,
-    menuItemSelector = "li",
-    menuLinkSelector = "a",
-    submenuItemSelector = "li:has(ul)",
-    submenuToggleSelector = "a",
-    submenuSelector = "ul",
+    menuItemsSelector = "li",
+    menuLinksSelector = "a",
+    submenuItemsSelector = "li:has(ul)",
+    submenuTogglesSelector = "a",
+    submenuSubtogglesSelector = null,
+    submenuTriggersSelector = null,
+    submenusSelector = "ul",
     controllerElement = null,
     containerElement = null,
-    openClass = "show",
-    closeClass = "hide",
+    initializeClass = "initializing",
+    expandClass = "show",
+    collapseClass = "hide",
     transitionClass = "transitioning",
     transitionDuration = 250,
-    openDuration = -1,
-    closeDuration = -1,
+    expandDuration = -1,
+    collapseDuration = -1,
     isTopLevel = true,
     parentMenu = null,
     hoverType = "off",
     hoverDelay = 250,
     enterDelay = -1,
     leaveDelay = -1,
+    breakpoint = "",
+    mediaQuery = "",
+    expandInsideBreakpoint = false,
+    expandOutsideBreakpoint = false,
+    collapseInsideBreakpoint = false,
+    collapseOutsideBreakpoint = false,
+    lockInsideBreakpoint = false,
+    lockOutsideBreakpoint = false,
+    unlockInsideBreakpoint = false,
+    unlockOutsideBreakpoint = false,
     prefix = "am-",
     key = null,
     initialize = true,
   }) {
     super({
       menuElement,
-      menuItemSelector,
-      menuLinkSelector,
-      submenuItemSelector,
-      submenuToggleSelector,
-      submenuSelector,
+      menuItemsSelector,
+      menuLinksSelector,
+      submenuItemsSelector,
+      submenuTogglesSelector,
+      submenuSubtogglesSelector,
+      submenuTriggersSelector,
+      submenusSelector,
       controllerElement,
       containerElement,
-      openClass,
-      closeClass,
+      initializeClass,
+      expandClass,
+      collapseClass,
       transitionClass,
       transitionDuration,
-      openDuration,
-      closeDuration,
+      expandDuration,
+      collapseDuration,
       isTopLevel,
       parentMenu,
       hoverType,
       hoverDelay,
       enterDelay,
       leaveDelay,
+      breakpoint,
+      mediaQuery,
+      expandInsideBreakpoint,
+      expandOutsideBreakpoint,
+      collapseInsideBreakpoint,
+      collapseOutsideBreakpoint,
+      lockInsideBreakpoint,
+      lockOutsideBreakpoint,
+      unlockInsideBreakpoint,
+      unlockOutsideBreakpoint,
       prefix,
       key,
     });
@@ -152,83 +194,99 @@ class Treeview extends BaseMenu {
   }
 
   /**
-   * Initializes the menu.
+   * Registers the menu's initialization event listener.
    *
-   * Initialize will call the BaseMenu's initialize method
-   * as well as set up focus,
-   * click,
-   * hover,
-   * keydown, and
-   * keyup events for the menu.
+   * If the menu is a root menu, its `role` will be set to "tree" and the first
+   * menu item's `tabIndex` will be set to 0 in the DOM if the menu has any items.
    *
-   * If the menu is a root menu it's `role` will be set to "tree" and the first
-   * menu item's `tabIndex` will be set to 0 in the DOM.
+   * If the menu is not a root menu, its `role` will be set to "group".
    *
-   * If the menu is _not_ a root menu it's `role` will be set to "group".
+   * If the root menu has a controller, removes its `aria-owns` attribute.
    *
-   * If the BaseMenu's initialize method throws an error,
-   * this will catch it and log it to the console.
+   * @protected
    */
-  initialize() {
-    try {
-      super.initialize();
-
+  _registerEvents() {
+    super._registerEvents();
+    this._addInternalEventListener(this.getEventName("initialize"), (event) => {
+      if (event.detail.component !== this) return;
       if (this.isTopLevel) {
         this.dom.menu.setAttribute("role", "tree");
-        this.elements.menuItems[0].dom.link.tabIndex = 0;
+        if (this.elements.menuItems.length > 0) {
+          this.elements.menuItems[0].dom.link.tabIndex = 0;
+        }
       } else {
         this.dom.menu.setAttribute("role", "group");
       }
 
-      this._handleFocus();
-      this._handleClick();
-      this._handleHover();
-      this._handleKeydown();
-      this._handleKeyup();
-
       // Remove the aria-owns attribute from the controller.
       // It isn't needed for the root toggle.
       if (this.isTopLevel && this.elements.controller) {
-        this.elements.controller.dom.toggle.removeAttribute("aria-owns");
+        this.elements.controller.dom.controller.removeAttribute("aria-owns");
       }
-    } catch (error) {
-      console.error(error);
+    });
+  }
+
+  /**
+   * Updates selection, focus, and submenus for an item during dynamic hover.
+   * Used by pointerenter and the first mouse movement after keyboard interaction.
+   *
+   * @protected
+   *
+   * @param {TreeviewItem} menuItem - The hovered menu item.
+   * @param {number} index - The item's index within this menu.
+   */
+  _handleDynamicHover(menuItem, index) {
+    if (
+      !this.dynamicHoverEnabled ||
+      this.elements.rootMenu._hoverResumeListener
+    )
+      return;
+
+    this.currentChild = index;
+
+    this.currentEvent = "mouse";
+    this.elements.rootMenu.blurChildren();
+    this.focusCurrentChild();
+
+    if (menuItem.isSubmenuItem) {
+      if (this.enterDelay > 0) {
+        this._setTimeout(() => {
+          menuItem.elements.toggle.preview();
+        }, this.enterDelay);
+      } else {
+        menuItem.elements.toggle.preview();
+      }
+    } else if (this.enterDelay > 0) {
+      this._clearTimeout();
     }
   }
 
   /**
    * Handles hover events throughout the menu for proper use.
    *
-   * Adds `pointerenter` listeners to all menu items and `pointerleave` listeners
-   * to all submenu items which function differently depending on
-   * the menu's hover type.
-   *
-   * Before executing anything, the event is checked to make sure the event wasn't
-   * triggered by a pen or touch.
+   * Events triggered by a pen or touch are ignored.
+   * `pointerenter` actions use enterDelay, and `pointerleave` actions use leaveDelay.
+   * A delay of -1 uses hoverDelay. A delay of 0 runs the action immediately.
    *
    * <strong>Hover Type "on"</strong>
-   * - When a `pointerenter` event triggers on any menu item the menu's
-   *    current child value will change to that
-   *   menu item.
-   * - When a `pointerenter` event triggers on a submenu item the
-   *   preview method for the submenu item's
-   *   toggle will be called.
-   * - When a `pointerleave` event triggers on the menu itself the
-   *   closeChildren method will be called after a delay
-   *   set by the menu's hover delay.
+   * - When a `pointerenter` event triggers on a menu item's link, updates the menu's
+   *   current child and focus state without moving keyboard focus.
+   * - When the item has a submenu, calls its toggle's preview method after enterDelay.
+   * - Leaving an item does not collapse its submenu.
+   * - Leaving the root menu calls collapseChildren and blur after leaveDelay.
    *
    * <strong>Hover Type "dynamic"</strong>
-   * - When a `pointerenter` event triggers on any menu item the menu's
-   *   current child value will change to that menu item.
-   * - When a `pointerenter` event triggers on any menu item, and the menu's
-   *   focus state is not "none", the menu item
-   *   will be focused.
-   * - When a `pointerenter` event triggers on a submenu item, and a submenu is
-   *   already open, the preview method for the submenu item's toggle will be called.
-   * - When a `pointerenter` event triggers on a non-submenu item, and a submenu
-   *   is already open, the closeChildren method for the menu will be called.
-   * - When a `pointerenter` event triggers on a submenu item, and no submenu is
-   *   open, no submenu-specific methods will be called.
+   * - When a `pointerenter` event triggers on a menu item's link, updates the menu's
+   *   current child.
+   * - Once dynamic hover is enabled, updates the menu's focus state and moves focus
+   *   to the hovered item.
+   * - When the root menu's dynamicHoverEnabled value is `true`, previews the
+   *   item's submenu after enterDelay.
+   * - When dynamicHoverEnabled is `false`, hovering an item
+   *   does not change selection, focus, or submenu state.
+   * - Hovering an item without a submenu does not collapse other submenus. It cancels a
+   *   pending hover timeout when enterDelay is greater than 0.
+   * - Leaving an item or the root menu does not collapse submenus.
    *
    * <strong>Hover Type "off"</strong>
    * All `pointerenter` and `pointerleave` events are ignored.
@@ -237,7 +295,7 @@ class Treeview extends BaseMenu {
    */
   _handleHover() {
     this.elements.menuItems.forEach((menuItem, index) => {
-      menuItem.dom.link.addEventListener("pointerenter", (event) => {
+      this._addEventListener("pointerenter", menuItem.dom.link, (event) => {
         // Exit out of the event if it was not made by a mouse.
         if (event.pointerType === "pen" || event.pointerType === "touch") {
           return;
@@ -250,7 +308,6 @@ class Treeview extends BaseMenu {
 
           if (menuItem.isSubmenuItem) {
             if (this.enterDelay > 0) {
-              this._clearTimeout();
               this._setTimeout(() => {
                 menuItem.elements.toggle.preview();
               }, this.enterDelay);
@@ -259,43 +316,22 @@ class Treeview extends BaseMenu {
             }
           }
         } else if (this.hoverType === "dynamic") {
-          this.currentChild = index;
-
-          if (!this.isTopLevel || this.focusState !== "none") {
-            this.currentEvent = "mouse";
-            this.elements.rootMenu.blurChildren();
-            this.focusCurrentChild();
-          }
-
-          if (!this.isTopLevel || this.hasOpened) {
-            this.currentEvent = "mouse";
-            this.elements.rootMenu.blurChildren();
-            this.focusCurrentChild();
-
-            if (menuItem.isSubmenuItem) {
-              if (this.enterDelay > 0) {
-                this._clearTimeout();
-                this._setTimeout(() => {
-                  menuItem.elements.toggle.preview();
-                }, this.enterDelay);
-              } else {
-                menuItem.elements.toggle.preview();
-              }
-            } else {
-              if (this.enterDelay > 0) {
-                this._clearTimeout();
-              }
-            }
-          }
+          this._handleDynamicHover(menuItem, index);
         }
       });
 
       if (menuItem.isSubmenuItem) {
-        menuItem.dom.item.addEventListener("pointerleave", (event) => {
+        this._addEventListener("pointerleave", menuItem.dom.item, (event) => {
           // Exit out of the event if it was not made by a mouse.
           if (event.pointerType === "pen" || event.pointerType === "touch") {
             return;
           }
+
+          if (
+            this.hoverType === "dynamic" &&
+            this.elements.rootMenu._hoverResumeListener
+          )
+            return;
 
           if (this.hoverType === "on") {
             if (this.leaveDelay > 0) {
@@ -303,7 +339,6 @@ class Treeview extends BaseMenu {
             }
           } else if (this.hoverType === "dynamic") {
             if (this.leaveDelay > 0) {
-              this._clearTimeout();
               this._setTimeout(() => {
                 this.currentEvent = "mouse";
               }, this.leaveDelay);
@@ -315,7 +350,7 @@ class Treeview extends BaseMenu {
 
         // Clear hover timeouts any time the mouse enters an item with a submenu. This prevents the
         // menu from closing if the mouse leaves but then re-enters before leaveDelay has elapsed.
-        menuItem.dom.item.addEventListener("pointerenter", (event) => {
+        this._addEventListener("pointerenter", menuItem.dom.item, (event) => {
           // Exit out of the event if it was not made by a mouse.
           if (event.pointerType === "pen" || event.pointerType === "touch") {
             return;
@@ -331,7 +366,7 @@ class Treeview extends BaseMenu {
       }
 
       if (this.isTopLevel) {
-        this.dom.menu.addEventListener("pointerleave", (event) => {
+        this._addEventListener("pointerleave", this.dom.menu, (event) => {
           // Exit out of the event if it was not made by a mouse.
           if (event.pointerType === "pen" || event.pointerType === "touch") {
             return;
@@ -339,13 +374,12 @@ class Treeview extends BaseMenu {
 
           if (this.hoverType === "on") {
             if (this.leaveDelay > 0) {
-              this._clearTimeout();
               this._setTimeout(() => {
-                this.closeChildren();
+                this.collapseChildren();
                 this.blur();
               }, this.leaveDelay);
             } else {
-              this.closeChildren();
+              this.collapseChildren();
               this.blur();
             }
           }
@@ -356,6 +390,8 @@ class Treeview extends BaseMenu {
 
   /**
    * Handles keydown events throughout the menu for proper menu use.
+   *
+   * Ignores keydown events using Ctrl, Alt, or Meta.
    *
    * This method exists to assist the _handleKeyup method.
    * - Adds all `keydown` listeners from BaseMenu's _handleKeydown method
@@ -370,7 +406,10 @@ class Treeview extends BaseMenu {
   _handleKeydown() {
     super._handleKeydown();
 
-    this.dom.menu.addEventListener("keydown", (event) => {
+    this._addEventListener("keydown", this.dom.menu, (event) => {
+      // Leave shortcuts using Ctrl, Alt, or Meta to the browser or other handlers.
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+
       this.currentEvent = "keyboard";
 
       const key = keyPress(event);
@@ -416,6 +455,8 @@ class Treeview extends BaseMenu {
   /**
    * Handles keyup events throughout the menu for proper menu use.
    *
+   * Ignores keyup events using Ctrl, Alt, or Meta.
+   *
    * Adds all `keyup` listeners from BaseMenu's _handleKeyup method.
    *
    * Adds the following keybindings (explanations are taken from the
@@ -439,14 +480,15 @@ class Treeview extends BaseMenu {
   _handleKeyup() {
     super._handleKeyup();
 
-    this.dom.menu.addEventListener("keyup", (event) => {
+    this._addEventListener("keyup", this.dom.menu, (event) => {
+      // Leave shortcuts using Ctrl, Alt, or Meta to the browser or other handlers.
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+
       this.currentEvent = "keyboard";
 
       const key = keyPress(event);
-      const { altKey, crtlKey, metaKey } = event;
-      const modifier = altKey || crtlKey || metaKey;
 
-      if (key === "Character" && !modifier) {
+      if (key === "Character") {
         // Hitting Character:
         // - Focus moves to the next node with a name that starts with the typed character.
         // - Search wraps to first node if a matching name is not found among the nodes that follow the focused node.
@@ -458,12 +500,16 @@ class Treeview extends BaseMenu {
         if (key === "Enter" || key === "Space") {
           // Hitting Space or Enter:
           // - Performs the default action (e.g. onclick event) for the focused node.
-          // - If focus is on a closed node, opens the node; focus does not move.
+          // - A parent toggles its branch only when its link is also its trigger.
           preventEvent(event);
 
-          if (this.currentMenuItem.isSubmenuItem) {
-            if (this.currentMenuItem.elements.toggle.isOpen) {
-              this.currentMenuItem.elements.toggle.close();
+          if (
+            this.currentMenuItem.isSubmenuItem &&
+            this.currentMenuItem.elements.toggle.dom.trigger ===
+              this.currentMenuItem.dom.link
+          ) {
+            if (this.currentMenuItem.elements.toggle.isExpanded) {
+              this.currentMenuItem.elements.toggle.collapse();
             } else {
               this.currentMenuItem.elements.toggle.preview();
             }
@@ -474,9 +520,9 @@ class Treeview extends BaseMenu {
           if (
             this.isTopLevel &&
             this.elements.controller &&
-            this.elements.controller.isOpen
+            this.elements.controller.isExpanded
           ) {
-            this.elements.controller.close();
+            this.elements.controller.collapse();
             this.focusController();
           }
         } else if (key === "ArrowDown") {
@@ -487,12 +533,12 @@ class Treeview extends BaseMenu {
 
           if (
             this.currentMenuItem.isSubmenuItem &&
-            this.currentMenuItem.elements.toggle.isOpen
+            this.currentMenuItem.elements.toggle.isExpanded
           ) {
             this.blurCurrentChild();
             this.currentMenuItem.elements.childMenu.currentEvent =
               this.currentEvent;
-            this.currentMenuItem.elements.childMenu.focusFirstChild();
+            this._focusSubmenu(this.currentMenuItem);
           } else if (
             !this.isTopLevel &&
             this.currentChild === this.elements.menuItems.length - 1
@@ -513,7 +559,7 @@ class Treeview extends BaseMenu {
           if (
             previousMenuItem &&
             previousMenuItem.isSubmenuItem &&
-            previousMenuItem.elements.toggle.isOpen
+            previousMenuItem.elements.toggle.isExpanded
           ) {
             this.blurCurrentChild();
             this.currentChild = this.currentChild - 1;
@@ -535,11 +581,11 @@ class Treeview extends BaseMenu {
           if (this.currentMenuItem.isSubmenuItem) {
             preventEvent(event);
 
-            if (this.currentMenuItem.elements.toggle.isOpen) {
+            if (this.currentMenuItem.elements.toggle.isExpanded) {
               this.blurCurrentChild();
               this.currentMenuItem.elements.childMenu.currentEvent =
                 this.currentEvent;
-              this.currentMenuItem.elements.childMenu.focusFirstChild();
+              this._focusSubmenu(this.currentMenuItem);
             } else {
               this.currentMenuItem.elements.toggle.preview();
             }
@@ -553,10 +599,10 @@ class Treeview extends BaseMenu {
 
           if (
             this.currentMenuItem.isSubmenuItem &&
-            this.currentMenuItem.elements.toggle.isOpen
+            this.currentMenuItem.elements.toggle.isExpanded
           ) {
             this.currentMenuItem.elements.childMenu.blurCurrentChild();
-            this.currentMenuItem.elements.toggle.close();
+            this.currentMenuItem.elements.toggle.collapse();
           } else if (!this.isTopLevel) {
             this.blurCurrentChild();
             this.elements.parentMenu.currentEvent = this.currentEvent;
@@ -579,7 +625,7 @@ class Treeview extends BaseMenu {
           // - Expands all closed sibling nodes that are at the same level as the focused node.
           // - Focus does not move.
           preventEvent(event);
-          this.openChildren();
+          this.expandChildren();
         }
       }
     });
@@ -588,7 +634,7 @@ class Treeview extends BaseMenu {
   /**
    * Focus the menu's last node of the entire expanded menu.
    *
-   * This includes all _open_ child menu items.
+   * This includes all _expanded_ child menu items.
    *
    * @public
    */
@@ -596,7 +642,7 @@ class Treeview extends BaseMenu {
     const numberOfItems = this.elements.menuItems.length - 1;
     const lastChild = this.elements.menuItems[numberOfItems];
 
-    if (lastChild.isSubmenuItem && lastChild.elements.toggle.isOpen) {
+    if (lastChild.isSubmenuItem && lastChild.elements.toggle.isExpanded) {
       this.currentChild = numberOfItems;
       lastChild.elements.childMenu.currentEvent = this.currentEvent;
       lastChild.elements.childMenu.focusLastNode();
@@ -606,18 +652,18 @@ class Treeview extends BaseMenu {
   }
 
   /**
-   * Open all submenu children.
+   * Expand all submenu children.
    *
    * @public
    */
-  openChildren() {
+  expandChildren() {
     this.elements.submenuToggles.forEach((toggle) => toggle.preview());
   }
 
   /**
    * Focus the menu's next node starting with a specific letter.
    *
-   * This includes all _open_ child menu items.
+   * This includes all _expanded_ child menu items.
    *
    * Wraps to the first node if no match is found after the current node.
    *
@@ -629,7 +675,7 @@ class Treeview extends BaseMenu {
     /**
      * Gets all the menu's items and submenu's items.
      *
-     * @param  {Treeview}       menu - The menu.
+     * @param {Treeview} menu - The menu.
      * @return {TreeviewItem[]}      - The menu items.
      */
     function getOpenMenuItems(menu) {
@@ -638,7 +684,7 @@ class Treeview extends BaseMenu {
       menu.elements.menuItems.forEach((menuItem) => {
         menuItems.push(menuItem);
 
-        if (menuItem.isSubmenuItem && menuItem.elements.toggle.isOpen) {
+        if (menuItem.isSubmenuItem && menuItem.elements.toggle.isExpanded) {
           menuItems = [
             ...menuItems,
             ...getOpenMenuItems(
@@ -716,21 +762,24 @@ class Treeview extends BaseMenu {
   /**
    * Focus the last child of the current child's submenu.
    *
-   * This will cascade down through to the last open menu.
+   * This will cascade down through to the last expanded menu.
    *
    * @public
    */
   focusChildsLastNode() {
-    this.currentMenuItem.elements.childMenu.currentEvent = this.currentEvent;
-    this.currentMenuItem.elements.childMenu.focusLastChild();
+    const submenu = this.currentMenuItem.elements.childMenu;
+
+    submenu.currentEvent = this.currentEvent;
+    this._focusSubmenu(this.currentMenuItem, {
+      childIndex: submenu.elements.menuItems.length - 1,
+    });
 
     if (
-      this.currentMenuItem.elements.childMenu.currentMenuItem.isSubmenuItem &&
-      this.currentMenuItem.elements.childMenu.currentMenuItem.elements.toggle
-        .isOpen
+      submenu.currentMenuItem.isSubmenuItem &&
+      submenu.currentMenuItem.elements.toggle.isExpanded
     ) {
-      this.currentMenuItem.elements.childMenu.blurCurrentChild();
-      this.currentMenuItem.elements.childMenu.focusChildsLastNode();
+      submenu.blurCurrentChild();
+      submenu.focusChildsLastNode();
     }
   }
 }

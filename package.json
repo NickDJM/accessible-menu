@@ -1,6 +1,6 @@
 {
   "name": "accessible-menu",
-  "version": "4.5.1",
+  "version": "5.0.0-rc.0",
   "description": "A JavaScript library to help you generate WCAG accessible menus in the DOM.",
   "type": "module",
   "sponsor": {
@@ -9,7 +9,7 @@
   "jsdelivr": "dist/accessible-menu.iife.js",
   "unpkg": "dist/accessible-menu.iife.js",
   "browser": "dist/accessible-menu.iife.js",
-  "main": "dist/accessible-menu.cjs.js",
+  "main": "dist/accessible-menu.cjs",
   "module": "dist/accessible-menu.es.js",
   "files": [
     "index.js",
@@ -19,68 +19,26 @@
   "exports": {
     ".": {
       "import": "./dist/accessible-menu.es.js",
-      "require": "./dist/accessible-menu.cjs.js"
+      "require": "./dist/accessible-menu.cjs"
     },
     "./disclosure-menu": {
       "import": "./dist/disclosure-menu.es.js",
-      "require": "./dist/disclosure-menu.cjs.js"
+      "require": "./dist/disclosure-menu.cjs"
     },
     "./menubar": {
       "import": "./dist/menubar.es.js",
-      "require": "./dist/menubar.cjs.js"
+      "require": "./dist/menubar.cjs"
     },
     "./top-link-disclosure-menu": {
       "import": "./dist/top-link-disclosure-menu.es.js",
-      "require": "./dist/top-link-disclosure-menu.cjs.js"
+      "require": "./dist/top-link-disclosure-menu.cjs"
     },
     "./treeview": {
       "import": "./dist/treeview.es.js",
-      "require": "./dist/treeview.cjs.js"
+      "require": "./dist/treeview.cjs"
     },
-    "./src/disclosureMenu.js": {
-      "import": "./src/disclosureMenu.js"
-    },
-    "./src/disclosureMenuItem.js": {
-      "import": "./src/disclosureMenuItem.js"
-    },
-    "./src/disclosureMenuToggle.js": {
-      "import": "./src/disclosureMenuToggle.js"
-    },
-    "./src/menubar.js": {
-      "import": "./src/menubar.js"
-    },
-    "./src/menubarItem.js": {
-      "import": "./src/menubarItem.js"
-    },
-    "./src/menubarToggle.js": {
-      "import": "./src/menubarToggle.js"
-    },
-    "./src/topLinkDisclosureMenu.js": {
-      "import": "./src/topLinkDisclosureMenu.js"
-    },
-    "./src/topLinkDisclosureMenuItem.js": {
-      "import": "./src/topLinkDisclosureMenuItem.js"
-    },
-    "./src/topLinkDisclosureMenuToggle.js": {
-      "import": "./src/topLinkDisclosureMenuToggle.js"
-    },
-    "./src/treeview.js": {
-      "import": "./src/treeview.js"
-    },
-    "./src/treeviewItem.js": {
-      "import": "./src/treeviewItem.js"
-    },
-    "./src/treeviewToggle.js": {
-      "import": "./src/treeviewToggle.js"
-    },
-    "./src/domHelpers.js": {
-      "import": "./src/domHelpers.js"
-    },
-    "./src/eventHandlers.js": {
-      "import": "./src/eventHandlers.js"
-    },
-    "./src/validate.js": {
-      "import": "./src/validate.js"
+    "./src/*": {
+      "import": "./src/*"
     }
   },
   "scripts": {
@@ -97,6 +55,7 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
+    "test:unit": "vitest run unit",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs && npm run demo:build",
     "docs:preview": "vitepress preview docs"
@@ -125,32 +84,39 @@
   },
   "homepage": "https://github.com/NickDJM/accessible-menu#readme",
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
-    "@vitest/ui": "^5.0.5",
-    "commit-and-tag-version": "^13.3.0",
-    "commitizen": "^4.3.2",
-    "cz-conventional-changelog": "^3.3.0",
-    "eslint": "^10.13.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-jsdoc": "^65.4.0",
-    "globals": "^17.13.0",
+    "@vitest/ui": "^5.1.2",
+    "commit-and-tag-version": "^13.6.0",
+    "commitizen": "^6.0.1",
+    "cz-conventional-changelog": "^6.1.3",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-jsdoc": "^65.8.0",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jsdoc": "^4.0.5",
     "jsdoc-typeof-plugin": "^1.0.0",
-    "jsdom": "^31.3.0",
-    "lint-staged": "^17.6.0",
-    "prettier": "^3.9.10",
-    "rolldown": "^1.2.15",
-    "vite": "^8.3.5",
+    "jsdom": "^31.2.0",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
+    "rolldown": "^1.5.0",
+    "vite": "^8.4.2",
     "vitepress": "^1.6.4",
-    "vitest": "^5.0.5",
+    "vitest": "^5.1.2",
     "vitest-axe": "^0.1.0"
   },
+  "dependencies": {
+    "@accessible-ecosystem/core": "^1.0.0"
+  },
   "allowScripts": {
-    "esbuild@0.28.2": true,
-    "esbuild@0.21.5": true,
+    "esbuild@0.25.12": true,
     "fsevents@2.3.3": true
+  },
+  "overrides": {
+    "vitepress": {
+      "vite": "^6.4.6"
+    }
   }
 }

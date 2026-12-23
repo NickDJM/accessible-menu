@@ -20,6 +20,7 @@ new MenubarItem({
   isSubmenuItem,
   childMenu,
   toggle,
+  submenuSibling,
   initialize,
 });
 ```
@@ -28,16 +29,17 @@ The constructor will call [BaseMenuItem's constructor](./base-menu-item#construc
 
 ### Parameters {#constructor--parameters}
 
-| Name | Type | Description | Default |
-| --- | --- | --- | --- |
-| options | `object` | The options for generating the menu item. | `undefined` |
-| options.menuItemElement | `HTMLElement` | The menu item in the DOM. | `undefined` |
-| options.menuLinkElement | `HTMLElement` | The menu item's link in the DOM. | `undefined` |
-| options.parentMenu | `Menubar` | The parent menu. | `undefined` |
-| options.isSubmenuItem | `boolean` | A flag to mark if the menu item is controlling a submenu. | `false` |
-| options.childMenu | `Menubar`, `null` | The child menu. | `null` |
-| options.toggle | `MenubarToggle`, `null` | The controller for the child menu. | `null` |
-| options.initialize | `boolean` | A flag to initialize the menu item immediately upon creation. | `true` |
+| Name                    | Type                    | Description                                                        | Default     |
+| ----------------------- | ----------------------- | ------------------------------------------------------------------ | ----------- |
+| options                 | `object`                | The options for generating the menu item.                          | `undefined` |
+| options.menuItemElement | `HTMLElement`           | The menu item in the DOM.                                          | `undefined` |
+| options.menuLinkElement | `HTMLElement`           | The menu item's link in the DOM.                                   | `undefined` |
+| options.parentMenu      | `Menubar`               | The parent menu.                                                   | `undefined` |
+| options.isSubmenuItem   | `boolean`               | A flag to mark if the menu item is controlling a submenu.          | `false`     |
+| options.childMenu       | `Menubar`, `null`       | The child menu.                                                    | `null`      |
+| options.toggle          | `MenubarToggle`, `null` | The controller for the child menu.                                 | `null`      |
+| options.submenuSibling  | `BaseMenuItem`, `null`  | The separate menu item that controls the submenu beside this link. | `null`      |
+| options.initialize      | `boolean`               | A flag to initialize the menu item immediately upon creation.      | `true`      |
 
 ## Initialize
 
@@ -59,11 +61,11 @@ Getters and setters are inherited from the [BaseMenuItem](./base-menu-item#gette
 
 ## Methods
 
-Methods are inherited from the [BaseMenuItem](./base-menu-item#methods) class. The following methods are unique to or overwritten in the MenubarItem class.
+Methods are inherited from the [BaseMenuItem](./base-menu-item#methods) class. The following methods are unique to or overridden in the MenubarItem class.
 
 ### focus <badge type="tip" text="public" /> {#method--focus}
 
-Focuses the menu item's link if the parent menu's [shouldFocus](./base-menu.md#getter--shouldfocus) value is `true`.
+Focuses the menu item's link if the root menu's [shouldFocus](./base-menu.md#getter--shouldfocus) value is `true`.
 
 ```js
 MenubarItem.focus();
@@ -73,10 +75,16 @@ This will call the [BaseMenuItem's focus method](./base-menu-item#method--focus)
 
 ### blur <badge type="tip" text="public" /> {#method--blur}
 
-Blurs the menu item's link if the parent menu's [shouldFocus](./base-menu.md#getter-shouldfocus) value is `true`.
+Blurs the menu item's link if the root menu's [shouldFocus](./base-menu.md#getter--shouldfocus) value is `true`.
 
 ```js
 MenubarItem.blur();
 ```
 
-This will call the [BaseMenuItem's focus method](./base-menu-item#method--focus) as well as set the menu link's `tabIndex` to -1 if the parent menu is the root menu.
+This will call the [BaseMenuItem's blur method](./base-menu-item#method--blur) as well as set the menu link's `tabIndex` to -1 if the parent menu is the root menu.
+
+### _registerEvents
+
+Registers the menu item's initialization event listener.
+
+Sets the menu item's `role` to "none", the menu link's `role` to "menuitem", and the menu link's `tabIndex` to -1 in the DOM.

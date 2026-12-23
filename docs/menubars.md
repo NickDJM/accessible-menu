@@ -20,7 +20,6 @@ The following is an example of how you would set up a single-level Menubar.
     <li><a href="#">Undead</a></li>
   </ul>
 </nav>
-
 ```
 
 ```js
@@ -28,7 +27,7 @@ import { Menubar } from "accessible-menu";
 
 const menu = document.querySelector("#creature-menu ul");
 
-const disclosureMenu = new Menubar({
+const menubar = new Menubar({
   menuElement: menu,
 });
 ```
@@ -65,9 +64,9 @@ import { Menubar } from "accessible-menu";
 
 const menu = document.querySelector("#creature-menu ul");
 
-const disclosureMenu = new Menubar({
+const menubar = new Menubar({
   menuElement: menu,
-  submenuItemSelector: ".dropdown",
+  submenuItemsSelector: ".dropdown",
 });
 ```
 
@@ -99,7 +98,7 @@ const nav = document.querySelector("#creature-menu");
 const menu = document.querySelector("#creature-menu ul");
 const toggle = document.querySelector("#creature-menu button");
 
-const disclosureMenu = new Menubar({
+const menubar = new Menubar({
   menuElement: menu,
   containerElement: nav,
   controllerElement: toggle,

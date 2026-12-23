@@ -9,25 +9,6 @@ import BaseMenuItem from "./_baseMenuItem.js";
  */
 class TopLinkDisclosureMenuItem extends BaseMenuItem {
   /**
-   * The declared accessible-menu elements within the menu item.
-   *
-   * @type {Object<TopLinkDisclosureMenu, TopLinkDisclosureMenuToggle>}
-   *
-   * @protected
-   *
-   * @property {TopLinkDisclosureMenu}                   parentMenu - The menu containing this menu item.
-   * @property {?TopLinkDisclosureMenu}                  childMenu  - The menu contained within this menu item.
-   * @property {?TopLinkDisclosureMenuToggle}            toggle     - The menu toggle within this menu item that controls the `childMenu`.
-   * @property {?TopLinkDisclosureMenuItem}              sibling    - The sibling menu item that is a submenu item.
-   */
-  _elements = {
-    parentMenu: null,
-    childMenu: null,
-    toggle: null,
-    sibling: null,
-  };
-
-  /**
    * Constructs a new `TopLinkDisclosureMenuItem`.
    *
    * @param {object}                       options                         - The options for generating the menu item.
@@ -38,7 +19,7 @@ class TopLinkDisclosureMenuItem extends BaseMenuItem {
    * @param {?TopLinkDisclosureMenu}       [options.childMenu = null]      - The child menu.
    * @param {?TopLinkDisclosureMenuToggle} [options.toggle = null]         - The controller for the child menu.
    * @param {boolean}                      [options.initialize = true]     - A flag to initialize the menu item immediately upon creation.
-   * @param {?TopLinkDisclosureMenuItem}   [options.submenuSibling = null] - The sibling menu item that controls a submenu.
+   * @param {?BaseMenuItem}                [options.submenuSibling = null] - The separate menu item that controls the submenu beside this link.
    */
   constructor({
     menuItemElement,
@@ -57,13 +38,8 @@ class TopLinkDisclosureMenuItem extends BaseMenuItem {
       isSubmenuItem,
       childMenu,
       toggle,
+      submenuSibling,
     });
-
-    // Set menu elements.
-    this._elements.parentMenu = parentMenu;
-    this._elements.childMenu = childMenu;
-    this._elements.toggle = toggle;
-    this._elements.sibling = submenuSibling;
 
     if (initialize) {
       this.initialize();

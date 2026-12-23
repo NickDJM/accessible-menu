@@ -50,33 +50,69 @@ const options = {
   leaveDelay: -1,
   transitionClass: "transitioning",
   transitionDuration: 250,
-  openDuration: -1,
-  closeDuration: -1,
-  optionalKeySupport: true,
+  expandDuration: -1,
+  collapseDuration: -1,
+  optionalKeySupport: false,
+  breakpoint: "116ch",
+  mediaQuery: "",
+  expandInsideBreakpoint: false,
+  expandOutsideBreakpoint: true,
+  collapseInsideBreakpoint: true,
+  collapseOutsideBreakpoint: false,
+  lockInsideBreakpoint: false,
+  lockOutsideBreakpoint: true,
+  unlockInsideBreakpoint: true,
+  unlockOutsideBreakpoint: false,
 };
 const container = document.querySelector("header");
+const keySupportSettings = document.querySelector("#keySupportSettings");
+const treeviewTriggerSettings = document.querySelector(
+  "#treeviewTriggerSettings"
+);
+const treeviewTriggerButtons = document.querySelectorAll(
+  "#treeviewTriggerButtons button"
+);
 
 let type = "native";
 let structure = "one";
+let currentMenu = null;
+let treeviewTriggers = false;
 
 /**
  * Generates an accessible-menu.
  */
 function generateMenu() {
-  // Remove the last menu from the stack.
-  if (window.AccessibleMenu) {
-    window.AccessibleMenu.menus = {};
+  // Dispose of the current menu before replacing its HTML.
+  if (currentMenu) {
+    currentMenu.dispose();
+    currentMenu = null;
   }
 
   // Get the menu class and structure.
   const MenuClass = AccessibleMenu[type] || null;
   const menuStructure = menuSettings[type].structure[structure];
 
+  keySupportSettings.hidden =
+    type !== "DisclosureMenu" && type !== "TopLinkDisclosureMenu";
+  treeviewTriggerSettings.hidden = type !== "Treeview";
+  const useSeparateTriggers = type === "Treeview" && treeviewTriggers;
+
   // Set the menu structure.
   container.innerHTML = menuStructure;
 
   // Get the nav element.
   const nav = container.querySelector("nav");
+
+  // Add a separate expansion arrow to each Treeview submenu controller.
+  if (useSeparateTriggers) {
+    nav.querySelectorAll(".dropdown-toggle").forEach((controller) => {
+      const trigger = document.createElement("span");
+      trigger.classList.add("submenu-trigger");
+      trigger.setAttribute("aria-hidden", "true");
+      trigger.textContent = "▾";
+      controller.appendChild(trigger);
+    });
+  }
 
   // Set the classes.
   document.body.classList.remove(
@@ -89,12 +125,19 @@ function generateMenu() {
     return;
   }
 
-  new MenuClass({
+  currentMenu = new MenuClass({
     menuElement: nav.querySelector("ul"),
     containerElement: nav,
     controllerElement: nav.querySelector("button"),
     ...options,
+    submenuTriggersSelector: useSeparateTriggers ? ".submenu-trigger" : null,
   });
+
+  // Clean up any work started by a menu that could not initialize.
+  if (!currentMenu.isInitialized) {
+    currentMenu.dispose();
+    currentMenu = null;
+  }
 }
 
 // Set up menu structure buttons.
@@ -107,8 +150,10 @@ domButtons.forEach((button) => {
 
     domButtons.forEach((button) => {
       button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
     });
     button.classList.add("active");
+    button.setAttribute("aria-pressed", "true");
   });
 });
 
@@ -122,8 +167,25 @@ menuButtons.forEach((button) => {
 
     menuButtons.forEach((button) => {
       button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
     });
     button.classList.add("active");
+    button.setAttribute("aria-pressed", "true");
+  });
+});
+
+// Recreate the Treeview when changing which element handles expansion clicks.
+treeviewTriggerButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    treeviewTriggers = button.dataset.treeviewTriggers === "true";
+    generateMenu();
+
+    treeviewTriggerButtons.forEach((button) => {
+      button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
+    });
+    button.classList.add("active");
+    button.setAttribute("aria-pressed", "true");
   });
 });
 
@@ -137,8 +199,10 @@ keySupport.forEach((button) => {
 
     keySupport.forEach((button) => {
       button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
     });
     button.classList.add("active");
+    button.setAttribute("aria-pressed", "true");
   });
 });
 
@@ -152,8 +216,10 @@ hoverButtons.forEach((button) => {
 
     hoverButtons.forEach((button) => {
       button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
     });
     button.classList.add("active");
+    button.setAttribute("aria-pressed", "true");
   });
 });
 
@@ -161,7 +227,11 @@ hoverButtons.forEach((button) => {
 const hoverDelay = document.querySelector("#hoverDelay");
 
 hoverDelay.addEventListener("input", () => {
-  options.hoverDelay = Number(hoverDelay.value);
+  if (hoverDelay.value === "" || !hoverDelay.validity.valid) {
+    return;
+  }
+
+  options.hoverDelay = hoverDelay.valueAsNumber;
   generateMenu();
 });
 
@@ -169,7 +239,11 @@ hoverDelay.addEventListener("input", () => {
 const enterDelay = document.querySelector("#enterDelay");
 
 enterDelay.addEventListener("input", () => {
-  options.enterDelay = Number(enterDelay.value);
+  if (enterDelay.value === "" || !enterDelay.validity.valid) {
+    return;
+  }
+
+  options.enterDelay = enterDelay.valueAsNumber;
   generateMenu();
 });
 
@@ -177,7 +251,11 @@ enterDelay.addEventListener("input", () => {
 const leaveDelay = document.querySelector("#leaveDelay");
 
 leaveDelay.addEventListener("input", () => {
-  options.leaveDelay = Number(leaveDelay.value);
+  if (leaveDelay.value === "" || !leaveDelay.validity.valid) {
+    return;
+  }
+
+  options.leaveDelay = leaveDelay.valueAsNumber;
   generateMenu();
 });
 
@@ -193,8 +271,10 @@ transitionButtons.forEach((button) => {
 
     transitionButtons.forEach((button) => {
       button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
     });
     button.classList.add("active");
+    button.setAttribute("aria-pressed", "true");
   });
 });
 
@@ -202,24 +282,67 @@ transitionButtons.forEach((button) => {
 const transitionDuration = document.querySelector("#transitionDuration");
 
 transitionDuration.addEventListener("change", () => {
-  options.transitionDuration = Number(transitionDuration.value);
+  if (transitionDuration.value === "" || !transitionDuration.validity.valid) {
+    return;
+  }
+
+  options.transitionDuration = transitionDuration.valueAsNumber;
   generateMenu();
 });
 
-// Set up the open duration input.
-const openDuration = document.querySelector("#openDuration");
+// Set up the expand duration input.
+const expandDuration = document.querySelector("#expandDuration");
 
-openDuration.addEventListener("change", () => {
-  options.openDuration = Number(openDuration.value);
+expandDuration.addEventListener("change", () => {
+  if (expandDuration.value === "" || !expandDuration.validity.valid) {
+    return;
+  }
+
+  options.expandDuration = expandDuration.valueAsNumber;
   generateMenu();
 });
 
-// Set up the close duration input.
-const closeDuration = document.querySelector("#closeDuration");
+// Set up the collapse duration input.
+const collapseDuration = document.querySelector("#collapseDuration");
 
-closeDuration.addEventListener("change", () => {
-  options.closeDuration = Number(closeDuration.value);
+collapseDuration.addEventListener("change", () => {
+  if (collapseDuration.value === "" || !collapseDuration.validity.valid) {
+    return;
+  }
+
+  options.collapseDuration = collapseDuration.valueAsNumber;
   generateMenu();
+});
+
+// Update responsive settings on the current menu so its controller can replace
+// the listener without rebuilding the preview.
+const breakpoint = document.querySelector("#breakpoint");
+
+breakpoint.addEventListener("change", () => {
+  options.breakpoint = breakpoint.value.trim();
+
+  if (currentMenu) currentMenu.breakpoint = options.breakpoint;
+});
+
+const mediaQuery = document.querySelector("#mediaQuery");
+
+mediaQuery.addEventListener("change", () => {
+  options.mediaQuery = mediaQuery.value.trim();
+
+  if (currentMenu) currentMenu.mediaQuery = options.mediaQuery;
+});
+
+// Action flags take effect when the controller next handles its media query.
+const responsiveActions = document.querySelectorAll(
+  "#responsiveActions input[type='checkbox']"
+);
+
+responsiveActions.forEach((input) => {
+  input.addEventListener("change", () => {
+    options[input.id] = input.checked;
+
+    if (currentMenu) currentMenu[input.id] = input.checked;
+  });
 });
 
 // Set up the theme switcher.
@@ -242,12 +365,20 @@ themeToggle.addEventListener("click", () => {
   }
 });
 
-// Generate the menu and set the preferred theme.
-document.addEventListener("DOMContentLoaded", () => {
+/**
+ * Generates the menu and sets the preferred theme.
+ */
+function initializeDemo() {
   generateMenu();
 
   if (setTheme === "dark") {
     document.body.classList.add("dark-mode");
     themeToggle.innerHTML = "Light Mode";
   }
-});
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initializeDemo, { once: true });
+} else {
+  initializeDemo();
+}

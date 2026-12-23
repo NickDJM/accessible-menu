@@ -20,7 +20,7 @@ If you submit a pull request with a fix, maintainers will review it within the s
 
 ## Vulnerabilities in dependencies
 
-Accessible Menu 4.x has no production dependencies.
+Accessible Menu uses `@accessible-ecosystem/core` as a production dependency. Report vulnerabilities in Core through the process above so maintainers can review their impact on Accessible Menu.
 
 Maintainers will update vulnerable development dependencies when possible. Maintainers may not publish an Accessible Menu release immediately after these updates.
 

@@ -1,5 +1,7 @@
 # Event Handlers
 
+This API is provided by Core. Import it from `@accessible-ecosystem/core/eventHelpers.js`.
+
 ## keyPress
 
 Retrieves the pressed key from an event.

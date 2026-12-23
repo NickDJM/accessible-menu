@@ -1,8 +1,11 @@
 import BaseMenu from "./_baseMenu.js";
 import DisclosureMenuItem from "./disclosureMenuItem.js";
 import DisclosureMenuToggle from "./disclosureMenuToggle.js";
-import { preventEvent, keyPress } from "./eventHandlers.js";
-import { isValidType } from "./validate.js";
+import {
+  preventEvent,
+  keyPress,
+} from "@accessible-ecosystem/core/eventHelpers.js";
+import { isValidType } from "@accessible-ecosystem/core/validate.js";
 
 /**
  * An accessible disclosure menu in the DOM.
@@ -60,53 +63,79 @@ class DisclosureMenu extends BaseMenu {
   /**
    * Constructs a new `DisclosureMenu`.
    *
-   * @param {object}             options                                    - The options for generating the menu.
-   * @param {HTMLElement}        options.menuElement                        - The menu element in the DOM.
-   * @param {string}             [options.menuItemSelector = li]            - The query selector string for menu items.
-   * @param {string}             [options.menuLinkSelector = a]             - The query selector string for menu links.
-   * @param {string}             [options.submenuItemSelector = li:has(ul)] - The query selector string for menu items containing submenus.
-   * @param {string}             [options.submenuToggleSelector = button]   - The query selector string for submenu toggle buttons/links.
-   * @param {string}             [options.submenuSelector = ul]             - The query selector string for submenus.
-   * @param {?HTMLElement}       [options.controllerElement = null]         - The element controlling the menu in the DOM.
-   * @param {?HTMLElement}       [options.containerElement = null]          - The element containing the menu in the DOM.
-   * @param {?(string|string[])} [options.openClass = show]                 - The class to apply when a menu is "open".
-   * @param {?(string|string[])} [options.closeClass = hide]                - The class to apply when a menu is "closed".
-   * @param {?(string|string[])} [options.transitionClass = transitioning]  - The class to apply when a menu is transitioning between "open" and "closed" states.
-   * @param {number}             [options.transitionDuration = 250]         - The duration of the transition between "open" and "closed" states (in milliseconds).
-   * @param {number}             [options.openDuration = -1]                - The duration of the transition from "closed" to "open" states (in milliseconds).
-   * @param {number}             [options.closeDuration = -1]               - The duration of the transition from "open" to "closed" states (in milliseconds).
-   * @param {boolean}            [options.isTopLevel = true]                - A flag to mark the root menu.
-   * @param {?DisclosureMenu}    [options.parentMenu = null]                - The parent menu to this menu.
-   * @param {string}             [options.hoverType = off]                  - The type of hoverability a menu has.
-   * @param {number}             [options.hoverDelay = 250]                 - The delay for opening and closing menus if the menu is hoverable (in milliseconds).
-   * @param {number}             [options.enterDelay = -1]                  - The delay for opening a menu if the menu is focusable (in milliseconds).
-   * @param {number}             [options.leaveDelay = -1]                  - The delay for closing a menu if the menu is focusable (in milliseconds).
-   * @param {boolean}            [options.optionalKeySupport = false]       - A flag to add optional keyboard support (Arrow keys, Home, and End) to the menu.
-   * @param {?string}            [options.prefix = am-]                     - The prefix to use for CSS custom properties.
-   * @param {?string}            [options.key = null]                       - The key used to generate IDs throughout the menu.
-   * @param {boolean}            [options.initialize = true]                - A flag to initialize the menu immediately upon creation.
+   * @param {object}             options                                     - The options for generating the menu.
+   * @param {HTMLElement}        options.menuElement                         - The menu element in the DOM.
+   * @param {string}             [options.menuItemsSelector = li]            - The query selector string for menu items.
+   * @param {string}             [options.menuLinksSelector = a]             - The query selector string for menu links.
+   * @param {string}             [options.submenuItemsSelector = li:has(ul)] - The query selector string for menu items containing submenus.
+   * @param {string}             [options.submenuTogglesSelector = button]   - The query selector string for submenu toggle buttons/links.
+   * @param {?string}            [options.submenuSubtogglesSelector = null]  - The query selector string for submenu toggles below the top level. If null, submenuTogglesSelector is used.
+   * @param {?string}            [options.submenuTriggersSelector = null]    - The query selector for a trigger inside each submenu toggle. If empty, null, or unmatched, each toggle acts as its own trigger.
+   * @param {string}             [options.submenusSelector = ul]             - The query selector string for submenus.
+   * @param {?HTMLElement}       [options.controllerElement = null]          - The element controlling the menu in the DOM.
+   * @param {?HTMLElement}       [options.containerElement = null]           - The element containing the menu in the DOM.
+   * @param {?(string|string[])} [options.initializeClass = initializing]    - The class(es) to apply when the menu is initializing.
+   * @param {?(string|string[])} [options.expandClass = show]                - The class to apply when a menu is expanded.
+   * @param {?(string|string[])} [options.collapseClass = hide]              - The class to apply when a menu is collapsed.
+   * @param {?(string|string[])} [options.transitionClass = transitioning]   - The class to apply when a menu is transitioning between expanded and collapsed states.
+   * @param {number}             [options.transitionDuration = 250]          - The duration of the transition between expanded and collapsed states (in milliseconds).
+   * @param {number}             [options.expandDuration = -1]               - The duration of the transition from collapsed to expanded states (in milliseconds).
+   * @param {number}             [options.collapseDuration = -1]             - The duration of the transition from expanded to collapsed states (in milliseconds).
+   * @param {boolean}            [options.isTopLevel = true]                 - A flag to mark the root menu.
+   * @param {?DisclosureMenu}    [options.parentMenu = null]                 - The parent menu to this menu.
+   * @param {string}             [options.hoverType = off]                   - The type of hoverability a menu has.
+   * @param {number}             [options.hoverDelay = 250]                  - The delay for expanding and collapsing menus if the menu is hoverable (in milliseconds).
+   * @param {number}             [options.enterDelay = -1]                   - The delay for expanding a menu if the menu is hoverable (in milliseconds).
+   * @param {number}             [options.leaveDelay = -1]                   - The delay for collapsing a menu if the menu is hoverable (in milliseconds).
+   * @param {string}             [options.breakpoint = '']                   - The breakpoint used to generate the root controller's media query.
+   * @param {string}             [options.mediaQuery = '']                   - The media query used to trigger the root controller's media query list events.
+   * @param {boolean}            [options.expandInsideBreakpoint = false]    - A flag to expand the controlled menu when the media query matches.
+   * @param {boolean}            [options.expandOutsideBreakpoint = false]   - A flag to expand the controlled menu when the media query does not match.
+   * @param {boolean}            [options.collapseInsideBreakpoint = false]  - A flag to collapse the controlled menu when the media query matches.
+   * @param {boolean}            [options.collapseOutsideBreakpoint = false] - A flag to collapse the controlled menu when the media query does not match.
+   * @param {boolean}            [options.lockInsideBreakpoint = false]      - A flag to lock the controller when the media query matches.
+   * @param {boolean}            [options.lockOutsideBreakpoint = false]     - A flag to lock the controller when the media query does not match.
+   * @param {boolean}            [options.unlockInsideBreakpoint = false]    - A flag to unlock the controller when the media query matches.
+   * @param {boolean}            [options.unlockOutsideBreakpoint = false]   - A flag to unlock the controller when the media query does not match.
+   * @param {boolean}            [options.optionalKeySupport = false]        - A flag to add optional keyboard support (Arrow keys, Home, and End) to the menu.
+   * @param {?string}            [options.prefix = am-]                      - The prefix to use for CSS custom properties.
+   * @param {?string}            [options.key = null]                        - The key used to generate IDs throughout the menu.
+   * @param {boolean}            [options.initialize = true]                 - A flag to initialize the menu immediately upon creation.
    */
   constructor({
     menuElement,
-    menuItemSelector = "li",
-    menuLinkSelector = "a",
-    submenuItemSelector = "li:has(ul)",
-    submenuToggleSelector = "button",
-    submenuSelector = "ul",
+    menuItemsSelector = "li",
+    menuLinksSelector = "a",
+    submenuItemsSelector = "li:has(ul)",
+    submenuTogglesSelector = "button",
+    submenuSubtogglesSelector = null,
+    submenuTriggersSelector = null,
+    submenusSelector = "ul",
     controllerElement = null,
     containerElement = null,
-    openClass = "show",
-    closeClass = "hide",
+    initializeClass = "initializing",
+    expandClass = "show",
+    collapseClass = "hide",
     transitionClass = "transitioning",
     transitionDuration = 250,
-    openDuration = -1,
-    closeDuration = -1,
+    expandDuration = -1,
+    collapseDuration = -1,
     isTopLevel = true,
     parentMenu = null,
     hoverType = "off",
     hoverDelay = 250,
     enterDelay = -1,
     leaveDelay = -1,
+    breakpoint = "",
+    mediaQuery = "",
+    expandInsideBreakpoint = false,
+    expandOutsideBreakpoint = false,
+    collapseInsideBreakpoint = false,
+    collapseOutsideBreakpoint = false,
+    lockInsideBreakpoint = false,
+    lockOutsideBreakpoint = false,
+    unlockInsideBreakpoint = false,
+    unlockOutsideBreakpoint = false,
     optionalKeySupport = false,
     prefix = "am-",
     key = null,
@@ -114,25 +143,38 @@ class DisclosureMenu extends BaseMenu {
   }) {
     super({
       menuElement,
-      menuItemSelector,
-      menuLinkSelector,
-      submenuItemSelector,
-      submenuToggleSelector,
-      submenuSelector,
+      menuItemsSelector,
+      menuLinksSelector,
+      submenuItemsSelector,
+      submenuTogglesSelector,
+      submenuSubtogglesSelector,
+      submenuTriggersSelector,
+      submenusSelector,
       controllerElement,
       containerElement,
-      openClass,
-      closeClass,
+      initializeClass,
+      expandClass,
+      collapseClass,
       transitionClass,
       transitionDuration,
-      openDuration,
-      closeDuration,
+      expandDuration,
+      collapseDuration,
       isTopLevel,
       parentMenu,
       hoverType,
       hoverDelay,
       enterDelay,
       leaveDelay,
+      breakpoint,
+      mediaQuery,
+      expandInsideBreakpoint,
+      expandOutsideBreakpoint,
+      collapseInsideBreakpoint,
+      collapseOutsideBreakpoint,
+      lockInsideBreakpoint,
+      lockOutsideBreakpoint,
+      unlockInsideBreakpoint,
+      unlockOutsideBreakpoint,
       prefix,
       key,
     });
@@ -146,30 +188,33 @@ class DisclosureMenu extends BaseMenu {
   }
 
   /**
-   * Initializes the menu.
+   * Registers the menu's validation event listener.
    *
-   * Initialize will call BaseMenu's initialize method
-   * as well as set up focus,
-   * click,
-   * hover,
-   * keydown, and
-   * keyup events for the menu.
+   * Validation checks the optionalKeySupport flag.
    *
-   * If the BaseMenu's initialize method throws an error,
-   * this will catch it and log it to the console.
+   * @protected
    */
-  initialize() {
-    try {
-      super.initialize();
+  _registerEvents() {
+    super._registerEvents();
+    this._addInternalEventListener(this.getEventName("validate"), (event) => {
+      if (event.detail.component !== this) return;
 
-      this._handleFocus();
-      this._handleClick();
-      this._handleHover();
-      this._handleKeydown();
-      this._handleKeyup();
-    } catch (error) {
-      console.error(error);
-    }
+      // Boolean checks.
+      const booleans = {
+        optionalKeySupport: this._optionalSupport,
+      };
+
+      // Check the booleans.
+      const booleanChecks = isValidType("boolean", booleans, {
+        shouldThrow: false,
+      });
+
+      // Handle boolean check failure.
+      if (!booleanChecks.status) {
+        this._errors = [...this._errors, ...booleanChecks.errors];
+        this._valid = false;
+      }
+    });
   }
 
   /**
@@ -195,35 +240,12 @@ class DisclosureMenu extends BaseMenu {
   }
 
   /**
-   * Validates all aspects of the menu to ensure proper functionality.
-   *
-   * @protected
-   *
-   * @return {boolean} - The result of the validation.
-   */
-  _validate() {
-    let check = super._validate();
-
-    // Option key support check.
-    const optionalSupportCheck = isValidType("boolean", {
-      optionalKeySupport: this._optionalSupport,
-    });
-
-    if (!optionalSupportCheck.status) {
-      this._errors.push(optionalSupportCheck.error.message);
-      check = false;
-    }
-
-    return check;
-  }
-
-  /**
    * Handles click events throughout the menu for proper use.
    *
    * - Adds all event listeners listed in
    *   BaseMenu's _handleClick method.
    * - Adds a `click` listener to the `document` so if the user
-   *   clicks outside of the menu it will close if it is open.
+   *   clicks outside of the menu it will collapse if it is expanded.
    *
    * @protected
    */
@@ -231,22 +253,19 @@ class DisclosureMenu extends BaseMenu {
     super._handleClick();
 
     // Close the menu if a click event happens outside of it.
-    document.addEventListener("click", (event) => {
+    this._addEventListener("click", document, (event) => {
       if (this.focusState !== "none") {
         this.currentEvent = "mouse";
 
-        if (
-          !this.dom.menu.contains(event.target) &&
-          !this.dom.menu !== event.target
-        ) {
-          this.closeChildren();
+        if (!this.dom.menu.contains(event.target)) {
+          this.collapseChildren();
           this.blur();
 
           if (this.elements.controller) {
-            this.elements.controller.close();
+            this.elements.controller.collapse();
           }
 
-          this.elements.rootMenu.hasOpened = false;
+          this.elements.rootMenu.dynamicHoverEnabled = false;
         }
       }
     });
@@ -254,6 +273,8 @@ class DisclosureMenu extends BaseMenu {
 
   /**
    * Handles keydown events throughout the menu for proper menu use.
+   *
+   * Ignores keydown events using Ctrl, Alt, or Meta.
    *
    * This method exists to assist the _handleKeyup method.
    * - Adds all `keydown` listeners from BaseMenu's _handleKeydown method
@@ -268,7 +289,10 @@ class DisclosureMenu extends BaseMenu {
   _handleKeydown() {
     super._handleKeydown();
 
-    this.dom.menu.addEventListener("keydown", (event) => {
+    this._addEventListener("keydown", this.dom.menu, (event) => {
+      // Leave shortcuts using Ctrl, Alt, or Meta to the browser or other handlers.
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+
       this.currentEvent = "keyboard";
 
       const key = keyPress(event);
@@ -303,6 +327,8 @@ class DisclosureMenu extends BaseMenu {
   /**
    * Handles keyup events throughout the menu for proper menu use.
    *
+   * Ignores keyup events using Ctrl, Alt, or Meta.
+   *
    * Adds all `keyup` listeners from BaseMenu's _handleKeyup method.
    *
    * Adds the following keybindings (explanations are taken from the
@@ -325,7 +351,10 @@ class DisclosureMenu extends BaseMenu {
   _handleKeyup() {
     super._handleKeyup();
 
-    this.dom.menu.addEventListener("keyup", (event) => {
+    this._addEventListener("keyup", this.dom.menu, (event) => {
+      // Leave shortcuts using Ctrl, Alt, or Meta to the browser or other handlers.
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+
       this.currentEvent = "keyboard";
 
       const key = keyPress(event);
@@ -337,8 +366,8 @@ class DisclosureMenu extends BaseMenu {
           preventEvent(event);
 
           if (this.currentMenuItem.isSubmenuItem) {
-            if (this.currentMenuItem.elements.toggle.isOpen) {
-              this.currentMenuItem.elements.toggle.close();
+            if (this.currentMenuItem.elements.toggle.isExpanded) {
+              this.currentMenuItem.elements.toggle.collapse();
             } else {
               this.currentMenuItem.elements.toggle.preview();
             }
@@ -350,23 +379,23 @@ class DisclosureMenu extends BaseMenu {
           // - If a dropdown is open, closes it.
           // - If was within the closed dropdown, sets focus on the button that controls that dropdown.
           const hasOpenChild = this.elements.submenuToggles.some(
-            (toggle) => toggle.isOpen
+            (toggle) => toggle.isExpanded
           );
 
           if (hasOpenChild) {
             preventEvent(event);
-            this.closeChildren();
+            this.collapseChildren();
           } else if (this.elements.parentMenu) {
             preventEvent(event);
             this.elements.parentMenu.currentEvent = this.currentEvent;
-            this.elements.parentMenu.closeChildren();
+            this.elements.parentMenu.collapseChildren();
             this.elements.parentMenu.focusCurrentChild();
           } else if (
             this.isTopLevel &&
             this.elements.controller &&
-            this.elements.controller.isOpen
+            this.elements.controller.isExpanded
           ) {
-            this.elements.controller.close();
+            this.elements.controller.collapse();
             this.focusController();
           }
         } else if (this.optionalKeySupport) {
@@ -379,10 +408,10 @@ class DisclosureMenu extends BaseMenu {
 
             if (
               this.currentMenuItem.isSubmenuItem &&
-              this.currentMenuItem.elements.toggle.isOpen
+              this.currentMenuItem.elements.toggle.isExpanded
             ) {
               this.currentMenuItem.elements.childMenu.currentEvent = "keyboard";
-              this.currentMenuItem.elements.childMenu.focusFirstChild();
+              this._focusSubmenu(this.currentMenuItem);
             } else {
               this.focusNextChild();
             }

@@ -15,7 +15,8 @@ Constructs a new `MenubarToggle`.
 ```js
 new MenubarToggle({
   menuToggleElement,
-  parentElement,
+  containerElement,
+  triggerElement,
   controlledMenu,
   parentMenu,
   initialize,
@@ -26,14 +27,26 @@ The constructor will call [BaseMenuToggle's constructor](./base-menu-toggle#cons
 
 ### Parameters {#constructor--parameters}
 
-| Name | Type | Description | Default |
-| --- | --- | --- | --- |
-| options | `object` | The options for generating the menu toggle. | `undefined` |
-| options.menuToggleElement | `HTMLElement` | The toggle element in the DOM. | `undefined` |
-| options.parentElement | `HTMLElement` | The element containing the controlled menu. | `undefined` |
-| options.controlledMenu | `Menubar` | The menu controlled by this toggle. | `undefined` |
-| options.parentMenu | `Menubar`, `null` | The menu containing this toggle. | `null` |
-| options.initialize | `boolean` | A flag to initialize the menu toggle immediately upon creation. | `true` |
+| Name                              | Type              | Description                                                                          | Default     |
+| --------------------------------- | ----------------- | ------------------------------------------------------------------------------------ | ----------- |
+| options                           | `object`          | The options for generating the menu toggle.                                          | `undefined` |
+| options.menuToggleElement         | `HTMLElement`     | The toggle element in the DOM.                                                       | `undefined` |
+| options.containerElement          | `?HTMLElement`    | The element to apply state classes to. If null, the controlled menu element is used. | `null`      |
+| options.triggerElement            | `?HTMLElement`    | The element receiving expansion clicks. If null, the toggle element is used.         | `null`      |
+| options.controlledMenu            | `Menubar`         | The menu controlled by this toggle.                                                  | `undefined` |
+| options.parentMenu                | `Menubar`, `null` | The menu containing this toggle.                                                     | `null`      |
+| options.expanded | `boolean` | Whether the controlled menu is initially expanded. | `false` |
+| options.breakpoint                | `string`          | The Core controller breakpoint.                                                      | `""`        |
+| options.mediaQuery                | `string`          | The explicit Core controller media query.                                            | `""`        |
+| options.expandInsideBreakpoint    | `boolean`         | Core's expandInsideBreakpoint responsive action flag.                                | `false`     |
+| options.expandOutsideBreakpoint   | `boolean`         | Core's expandOutsideBreakpoint responsive action flag.                               | `false`     |
+| options.collapseInsideBreakpoint  | `boolean`         | Core's collapseInsideBreakpoint responsive action flag.                              | `false`     |
+| options.collapseOutsideBreakpoint | `boolean`         | Core's collapseOutsideBreakpoint responsive action flag.                             | `false`     |
+| options.lockInsideBreakpoint      | `boolean`         | Core's lockInsideBreakpoint responsive action flag.                                  | `false`     |
+| options.lockOutsideBreakpoint     | `boolean`         | Core's lockOutsideBreakpoint responsive action flag.                                 | `false`     |
+| options.unlockInsideBreakpoint    | `boolean`         | Core's unlockInsideBreakpoint responsive action flag.                                | `false`     |
+| options.unlockOutsideBreakpoint   | `boolean`         | Core's unlockOutsideBreakpoint responsive action flag.                               | `false`     |
+| options.initialize                | `boolean`         | A flag to initialize the menu toggle immediately upon creation.                      | `true`      |
 
 ## Initialize
 
@@ -49,7 +62,7 @@ Getters and setters are inherited from the [BaseMenuToggle](./base-menu-toggle#g
 
 ## Methods
 
-Methods are inherited from the [BaseMenuToggle](./base-menu-toggle#methods) class. The following methods are unique to or overwritten in the MenubarToggle class.
+Methods are inherited from the [BaseMenuToggle](./base-menu-toggle#methods) class. The following methods are unique to or overridden in the MenubarToggle class.
 
 ### _setAriaAttributes <badge type="warning" text="protected" /> {#method--setAriaAttributes}
 
@@ -63,34 +76,34 @@ Calls the [BaseMenuToggle's _setAriaAttributes method](./base-menu-toggle#method
 
 Then sets the toggle's `aria-haspopup` attribute to "true".
 
-### open <badge type="tip" text="public" /> {#method--open}
+### expand <badge type="tip" text="public" /> {#method--expand}
 
-Opens the controlled menu.
+Expands the controlled menu.
 
 ```js
-MenubarToggle.open();
+MenubarToggle.expand();
 ```
 
-Calls the [closeSiblings (inherited)](./base-menu-toggle#method--closesiblings) method and _then_ [BaseMenuToggle's open method](./base-menu-toggle#method--open).
+Calls the [collapseSiblings (inherited)](./base-menu-toggle#method--collapsesiblings) method and _then_ [BaseMenuToggle's expand method](./base-menu-toggle#method--expand).
 
 ### preview <badge type="tip" text="public" /> {#method--preview}
 
-Opens the controlled menu without the current focus entering it.
+Expands the controlled menu without the current focus entering it.
 
 ```js
 MenubarToggle.preview();
 ```
 
-Calls the [closeSiblings (inherited)](./base-menu-toggle#method--closesiblings) method and _then_ [BaseMenuToggle's preview method](./base-menu-toggle#method--preview).
+Calls the [collapseSiblings (inherited)](./base-menu-toggle#method--collapsesiblings) method and _then_ [BaseMenuToggle's preview method](./base-menu-toggle#method--preview).
 
-### close <badge type="tip" text="public" /> {#method--close}
+### collapse <badge type="tip" text="public" /> {#method--collapse}
 
-Closes the controlled menu.
+Collapses the controlled menu.
 
 ```js
-MenubarToggle.close();
+MenubarToggle.collapse();
 ```
 
-Calls the [closeChildren (inherited)](./base-menu-toggle#method--closechildren) method. If the controlled menu contained focus, restores focus to its parent item. Then calls [BaseMenuToggle's close method](./base-menu-toggle#method--close).
+Calls the [collapseChildren (inherited)](./base-menu-toggle#method--collapsechildren) method and _then_ [BaseMenuToggle's collapse method](./base-menu-toggle#method--collapse).
 
-When keyboard focus leaves the menubar, its submenus collapse without restoring focus to an item inside it.
+When an expanded menu is allowed to collapse and has a parent menu, also calls the parent menu's [focusCurrentChild method](./base-menu#method--focuscurrentchild) after collapsing its children and before calling BaseMenuToggle's collapse method.

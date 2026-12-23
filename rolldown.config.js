@@ -19,10 +19,11 @@ export default defineConfig([
       dir: "dist",
       entryFileNames:
         format === "cjs"
-          ? "accessible-menu.cjs.js"
+          ? "accessible-menu.cjs"
           : `accessible-menu.${format}.js`,
       format,
       name: "AccessibleMenu",
+      exports: "named",
       minify: format === "es" ? moduleMinify : true,
       comments: { annotation: format === "es", jsdoc: false, legal: false },
     })),
@@ -35,7 +36,7 @@ export default defineConfig([
       dir: "dist",
       entryFileNames:
         format === "cjs"
-          ? "disclosure-menu.cjs.js"
+          ? "disclosure-menu.cjs"
           : `disclosure-menu.${format}.js`,
       format,
       name: "DisclosureMenu",
@@ -49,8 +50,7 @@ export default defineConfig([
     input: "./src/menubar.js",
     output: ["iife", "es", "cjs"].map((format) => ({
       dir: "dist",
-      entryFileNames:
-        format === "cjs" ? "menubar.cjs.js" : `menubar.${format}.js`,
+      entryFileNames: format === "cjs" ? "menubar.cjs" : `menubar.${format}.js`,
       format,
       name: "Menubar",
       minify: format === "es" ? moduleMinify : true,
@@ -65,7 +65,7 @@ export default defineConfig([
       dir: "dist",
       entryFileNames:
         format === "cjs"
-          ? "top-link-disclosure-menu.cjs.js"
+          ? "top-link-disclosure-menu.cjs"
           : `top-link-disclosure-menu.${format}.js`,
       format,
       name: "TopLinkDisclosureMenu",
@@ -80,7 +80,7 @@ export default defineConfig([
     output: ["iife", "es", "cjs"].map((format) => ({
       dir: "dist",
       entryFileNames:
-        format === "cjs" ? "treeview.cjs.js" : `treeview.${format}.js`,
+        format === "cjs" ? "treeview.cjs" : `treeview.${format}.js`,
       format,
       name: "Treeview",
       minify: format === "es" ? moduleMinify : true,

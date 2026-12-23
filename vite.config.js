@@ -5,9 +5,23 @@ export default defineConfig({
     host: "0.0.0.0",
   },
   test: {
-    environment: "jsdom",
-    environmentOptions: {
-      pretendToBeVisual: true,
-    },
+    projects: [
+      {
+        test: {
+          name: "unit",
+          server: {
+            deps: {
+              // Keep Core imports on the same module instance in source and tests.
+              inline: [/@accessible-ecosystem\/core/],
+            },
+          },
+          environment: "jsdom",
+          environmentOptions: {
+            pretendToBeVisual: true,
+          },
+          include: ["tests/**/*.unit.{test,spec}.{js,ts,jsx,tsx}"],
+        },
+      },
+    ],
   },
 });

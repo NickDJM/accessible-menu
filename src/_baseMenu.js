@@ -6,22 +6,50 @@ import BaseMenuItem from "./_baseMenuItem.js";
 import {
   isValidInstance,
   isValidType,
-  isQuerySelector,
   isValidClassList,
-  isValidState,
-  isValidEvent,
   isValidHoverType,
   isTag,
-} from "./validate.js";
-import { preventEvent, keyPress } from "./eventHandlers.js";
+} from "@accessible-ecosystem/core/validate.js";
+import {
+  preventEvent,
+  keyPress,
+} from "@accessible-ecosystem/core/eventHelpers.js";
+import Component from "@accessible-ecosystem/core";
 
 /**
  * An accessible navigation element in the DOM.
  *
  * This is intended to be used as a "base" to other menus and not to be used on
- * it's own in the DOM.
+ * its own in the DOM.
+ *
+ * @extends Component
  */
-class BaseMenu {
+class BaseMenu extends Component {
+  _scope = "AccessibleMenu";
+  _name = "Menu";
+  _eventPrefix = "accessibleMenu";
+  _storageKey = "menus";
+  _rootDOMElement = "menu";
+  _protectedDOMElements = ["menu", "controller", "container"];
+
+  /**
+   * Whether leaving the menu through the keyboard collapses its submenus.
+   *
+   * @protected
+   *
+   * @type {boolean}
+   */
+  _collapseChildrenOnBlur = true;
+
+  /**
+   * Whether activating a navigation link collapses the root menu's submenus.
+   *
+   * @protected
+   *
+   * @type {boolean}
+   */
+  _collapseChildrenOnActivation = true;
+
   /**
    * The class to use when generating submenus.
    *
@@ -50,143 +78,13 @@ class BaseMenu {
   _MenuToggleType = BaseMenuToggle;
 
   /**
-   * Whether leaving the menu through the keyboard collapses its submenus.
+   * A flag to create separate menu items for navigation links and submenu toggles.
    *
    * @protected
    *
    * @type {boolean}
    */
-  _closeChildrenOnBlur = true;
-
-  /**
-   * Whether activating a navigation link collapses the root menu's submenus.
-   *
-   * @protected
-   *
-   * @type {boolean}
-   */
-  _closeChildrenOnActivation = true;
-
-  /**
-   * The DOM elements within the menu.
-   *
-   * @protected
-   *
-   * @type {Object<HTMLElement, HTMLElement[]>}
-   *
-   * @property {HTMLElement}   menu           - The menu element.
-   * @property {HTMLElement[]} menuItems      - An array of menu items.
-   * @property {HTMLElement[]} submenuItems   - An array of menu items that also contain submenu elements.
-   * @property {HTMLElement[]} submenuToggles - An array of menu links that function as submenu toggles.
-   * @property {HTMLElement[]} submenus       - An array of submenu elements.
-   * @property {HTMLElement}   controller     - The toggle for this menu.
-   * @property {HTMLElement}   container      - The container for this menu.
-   */
-  _dom = {
-    menu: null,
-    menuItems: [],
-    submenuItems: [],
-    submenuToggles: [],
-    submenus: [],
-    controller: null,
-    container: null,
-  };
-
-  /**
-   * The query selectors used by the menu to populate the dom.
-   *
-   * @protected
-   *
-   * @type {Object<string>}
-   *
-   * @property {string} menuItems      - The query selector for menu items.
-   * @property {string} menuLinks      - The query selector for menu links.
-   * @property {string} submenuItems   - The query selector for menu items containing submenus.
-   * @property {string} submenuToggles - The query selector for menu links that function as submenu toggles.
-   * @property {string} submenus       - The query selector for for submenus.
-   */
-  _selectors = {
-    menuItems: "",
-    menuLinks: "",
-    submenuItems: "",
-    submenuToggles: "",
-    submenus: "",
-  };
-
-  /**
-   * The declared accessible-menu elements within the menu.
-   *
-   * @protected
-   *
-   * @type {Object<BaseMenu, BaseMenuToggle, BaseMenuItem[], BaseMenuToggle[]>}
-   *
-   * @property {BaseMenuItem[]}   menuItems      - An array of menu items.
-   * @property {BaseMenuToggle[]} submenuToggles - An array of menu toggles.
-   * @property {?BaseMenuToggle}  controller     - A menu toggle that controls this menu.
-   * @property {?BaseMenu}        parentMenu     - The parent menu.
-   * @property {?BaseMenu}        rootMenu       - The root menu of the menu tree.
-   */
-  _elements = {
-    menuItems: [],
-    submenuToggles: [],
-    controller: null,
-    parentMenu: null,
-    rootMenu: null,
-  };
-
-  /**
-   * The class(es) to apply when the menu is open.
-   *
-   * @protected
-   *
-   * @type {string|string[]}
-   */
-  _openClass = "show";
-
-  /**
-   * The class(es) to apply when the menu is closed.
-   *
-   * @protected
-   *
-   * @type {string|string[]}
-   */
-  _closeClass = "hide";
-
-  /**
-   * The class(es) to apply when the menu is transitioning between states.
-   *
-   * @protected
-   *
-   * @type {string|string[]}
-   */
-  _transitionClass = "transitioning";
-
-  /**
-   * The duration time (in milliseconds) for the transition between open and closed states.
-   *
-   * @protected
-   *
-   * @type {number}
-   */
-  _transitionDuration = 250;
-
-  /**
-   * The duration time (in milliseconds) for the transition from closed to open states.
-   *
-   * @protected
-   *
-   * @type {number}
-   */
-  _openDuration = -1;
-
-  /**
-   * The duration time (in milliseconds) for the transition from open to closed states.
-   *
-   * @protected
-   *
-   * @type {number}
-   */
-  _closeDuration = -1;
+  _splitMenuLinks = false;
 
   /**
    * A flag marking the root menu.
@@ -207,24 +105,6 @@ class BaseMenu {
   _currentChild = 0;
 
   /**
-   * The current state of the menu's focus.
-   *
-   * @protected
-   *
-   * @type {string}
-   */
-  _focusState = "none";
-
-  /**
-   * This last event triggered on the menu.
-   *
-   * @protected
-   *
-   * @type {string}
-   */
-  _currentEvent = "none";
-
-  /**
    * The type of hoverability for the menu.
    *
    * @protected
@@ -234,139 +114,138 @@ class BaseMenu {
   _hoverType = "off";
 
   /**
-   * The delay time (in milliseconds) used for pointerenter/pointerleave events to take place.
-   *
-   * @protected
-   *
-   * @type {number}
-   */
-  _hoverDelay = 250;
-
-  /**
-   * The delay time (in milliseconds) used for pointerenter events to take place.
-   *
-   * @protected
-   *
-   * @type {number}
-   */
-  _enterDelay = -1;
-
-  /**
-   * The delay time (in milliseconds) used for pointerleave events to take place.
-   *
-   * @protected
-   *
-   * @type {number}
-   */
-  _leaveDelay = -1;
-
-  /**
-   * The prefix to use for CSS custom properties.
-   *
-   * @protected
-   *
-   * @type {string}
-   */
-  _prefix = "am-";
-
-  /**
-   * A variable to hold the hover timeout function.
-   *
-   * @protected
-   *
-   * @type {?Function}
-   */
-  _hoverTimeout = null;
-
-  /**
-   * A flag to check if the menu can dynamically hover based on if a menu has been opened already.
+   * A flag that enables dynamic hover after a submenu expands or a root menu item is clicked.
+   * Automatic expansion from a media query does not change this value.
    *
    * @protected
    *
    * @type {boolean}
    */
-  _hasOpened = false;
+  _dynamicHoverEnabled = false;
 
   /**
-   * The key used to generate IDs throughout the menu.
+   * The temporary mouse movement listener while keyboard interaction suspends hover.
    *
    * @protected
    *
-   * @type {string}
+   * @type {?Function}
    */
-  _key = "";
+  _hoverResumeListener = null;
 
   /**
-   * An array of error messages generated by the menu.
+   * The options passed to the root controller.
    *
    * @protected
    *
-   * @type {string[]}
+   * @type {object}
    */
-  _errors = [];
+  _controllerOptions = {};
 
   /**
    * Constructs a new `BaseMenu`.
    *
-   * @param {object}             options                                    - The options for generating the menu.
-   * @param {HTMLElement}        options.menuElement                        - The menu element in the DOM.
-   * @param {string}             [options.menuItemSelector = li]            - The query selector string for menu items.
-   * @param {string}             [options.menuLinkSelector = a]             - The query selector string for menu links.
-   * @param {string}             [options.submenuItemSelector = li:has(ul)] - The query selector string for menu items containing submenus.
-   * @param {string}             [options.submenuToggleSelector = a]        - The query selector string for submenu toggle buttons/links.
-   * @param {string}             [options.submenuSelector = ul]             - The query selector string for submenus.
-   * @param {?HTMLElement}       [options.controllerElement = null]         - The element controlling the menu in the DOM.
-   * @param {?HTMLElement}       [options.containerElement = null]          - The element containing the menu in the DOM.
-   * @param {?(string|string[])} [options.openClass = show]                 - The class to apply when a menu is "open".
-   * @param {?(string|string[])} [options.closeClass = hide]                - The class to apply when a menu is "closed".
-   * @param {?(string|string[])} [options.transitionClass = transitioning]  - The class to apply when a menu is transitioning between "open" and "closed" states.
-   * @param {number}             [options.transitionDuration = 250]         - The duration of the transition between "open" and "closed" states (in milliseconds).
-   * @param {number}             [options.openDuration = -1]                - The duration of the transition from "closed" to "open" states (in milliseconds).
-   * @param {number}             [options.closeDuration = -1]               - The duration of the transition from "open" to "closed" states (in milliseconds).
-   * @param {boolean}            [options.isTopLevel = false]               - A flag to mark the root menu.
-   * @param {?BaseMenu}          [options.parentMenu = null]                - The parent menu to this menu.
-   * @param {string}             [options.hoverType = off]                  - The type of hoverability a menu has.
-   * @param {number}             [options.hoverDelay = 250]                 - The delay for opening and closing menus if the menu is hoverable (in milliseconds).
-   * @param {number}             [options.enterDelay = -1]                  - The delay for opening menus if the menu is hoverable (in milliseconds).
-   * @param {number}             [options.leaveDelay = -1]                  - The delay for closing menus if the menu is hoverable (in milliseconds).
-   * @param {?string}            [options.prefix = am-]                     - The prefix to use for CSS custom properties.
-   * @param {?string}            [options.key = null]                       - The key used to generate IDs throughout the menu.
+   * @param {object}             options                                     - The options for generating the menu.
+   * @param {HTMLElement}        options.menuElement                         - The menu element in the DOM.
+   * @param {string}             [options.menuItemsSelector = li]            - The query selector string for menu items.
+   * @param {string}             [options.menuLinksSelector = a]             - The query selector string for menu links.
+   * @param {string}             [options.submenuItemsSelector = li:has(ul)] - The query selector string for menu items containing submenus.
+   * @param {string}             [options.submenuTogglesSelector = a]        - The query selector string for submenu toggle buttons/links.
+   * @param {?string}            [options.submenuSubtogglesSelector = null]  - The query selector string for submenu toggles below the top level. If null, submenuTogglesSelector is used.
+   * @param {?string}            [options.submenuTriggersSelector = null]    - The query selector for a trigger inside each submenu toggle. If empty, null, or unmatched, each toggle acts as its own trigger.
+   * @param {string}             [options.submenusSelector = ul]             - The query selector string for submenus.
+   * @param {?HTMLElement}       [options.controllerElement = null]          - The element controlling the menu in the DOM.
+   * @param {?HTMLElement}       [options.containerElement = null]           - The element containing the menu in the DOM.
+   * @param {?(string|string[])} [options.initializeClass = initializing]    - The class(es) to apply when the menu is initializing.
+   * @param {?(string|string[])} [options.expandClass = show]                - The class(es) to apply when the menu is expanded.
+   * @param {?(string|string[])} [options.collapseClass = hide]              - The class(es) to apply when the menu is collapsed.
+   * @param {?(string|string[])} [options.transitionClass = transitioning]   - The class(es) to apply when the menu is transitioning between expanded and collapsed states.
+   * @param {number}             [options.transitionDuration = 250]          - The duration of the transition between expanded and collapsed states (in milliseconds).
+   * @param {number}             [options.expandDuration = -1]               - The duration of the transition from collapsed to expanded states (in milliseconds).
+   * @param {number}             [options.collapseDuration = -1]             - The duration of the transition from expanded to collapsed states (in milliseconds).
+   * @param {boolean}            [options.isTopLevel = true]                 - A flag to mark the root menu.
+   * @param {?BaseMenu}          [options.parentMenu = null]                 - The parent menu to this menu.
+   * @param {string}             [options.hoverType = off]                   - The type of hoverability a menu has.
+   * @param {number}             [options.hoverDelay = 250]                  - The delay for expanding and collapsing menus if the menu is hoverable (in milliseconds).
+   * @param {number}             [options.enterDelay = -1]                   - The delay for expanding menus if the menu is hoverable (in milliseconds).
+   * @param {number}             [options.leaveDelay = -1]                   - The delay for collapsing menus if the menu is hoverable (in milliseconds).
+   * @param {string}             [options.breakpoint = '']                   - The breakpoint used to generate the root controller's media query.
+   * @param {string}             [options.mediaQuery = '']                   - The media query used to trigger the root controller's media query list events.
+   * @param {boolean}            [options.expandInsideBreakpoint = false]    - A flag to expand the controlled menu when the media query matches.
+   * @param {boolean}            [options.expandOutsideBreakpoint = false]   - A flag to expand the controlled menu when the media query does not match.
+   * @param {boolean}            [options.collapseInsideBreakpoint = false]  - A flag to collapse the controlled menu when the media query matches.
+   * @param {boolean}            [options.collapseOutsideBreakpoint = false] - A flag to collapse the controlled menu when the media query does not match.
+   * @param {boolean}            [options.lockInsideBreakpoint = false]      - A flag to lock the controller when the media query matches.
+   * @param {boolean}            [options.lockOutsideBreakpoint = false]     - A flag to lock the controller when the media query does not match.
+   * @param {boolean}            [options.unlockInsideBreakpoint = false]    - A flag to unlock the controller when the media query matches.
+   * @param {boolean}            [options.unlockOutsideBreakpoint = false]   - A flag to unlock the controller when the media query does not match.
+   * @param {?string}            [options.prefix = am-]                      - The prefix to use for CSS custom properties.
+   * @param {?string}            [options.key = null]                        - The key used to generate IDs throughout the menu.
    */
   constructor({
     menuElement,
-    menuItemSelector = "li",
-    menuLinkSelector = "a",
-    submenuItemSelector = "li:has(ul)",
-    submenuToggleSelector = "a",
-    submenuSelector = "ul",
+    menuItemsSelector = "li",
+    menuLinksSelector = "a",
+    submenuItemsSelector = "li:has(ul)",
+    submenuTogglesSelector = "a",
+    submenuSubtogglesSelector = null,
+    submenuTriggersSelector = null,
+    submenusSelector = "ul",
     controllerElement = null,
     containerElement = null,
-    openClass = "show",
-    closeClass = "hide",
+    initializeClass = "initializing",
+    expandClass = "show",
+    collapseClass = "hide",
     transitionClass = "transitioning",
     transitionDuration = 250,
-    openDuration = -1,
-    closeDuration = -1,
+    expandDuration = -1,
+    collapseDuration = -1,
     isTopLevel = true,
     parentMenu = null,
     hoverType = "off",
     hoverDelay = 250,
     enterDelay = -1,
     leaveDelay = -1,
+    breakpoint = "",
+    mediaQuery = "",
+    expandInsideBreakpoint = false,
+    expandOutsideBreakpoint = false,
+    collapseInsideBreakpoint = false,
+    collapseOutsideBreakpoint = false,
+    lockInsideBreakpoint = false,
+    lockOutsideBreakpoint = false,
+    unlockInsideBreakpoint = false,
+    unlockOutsideBreakpoint = false,
     prefix = "am-",
     key = null,
   }) {
+    super({
+      prefix,
+      key,
+      initializeClass,
+      bootstrap: false,
+      initialize: false,
+    });
+
     // Set DOM elements.
     this._dom.menu = menuElement;
+    this._dom.menuItems = [];
+    this._dom.menuLinks = [];
+    this._dom.submenuItems = [];
+    this._dom.submenuToggles = [];
+    this._dom.submenuTriggers = [];
+    this._dom.submenus = [];
     this._dom.controller = controllerElement;
     this._dom.container = containerElement;
 
     // Set DOM selectors.
-    this._selectors.menuItems = menuItemSelector;
-    this._selectors.menuLinks = menuLinkSelector;
-    this._selectors.submenuItems = submenuItemSelector;
-    this._selectors.submenuToggles = submenuToggleSelector;
-    this._selectors.submenus = submenuSelector;
+    this._selectors.menuItems = menuItemsSelector;
+    this._selectors.menuLinks = menuLinksSelector;
+    this._selectors.submenuItems = submenuItemsSelector;
+    this._selectors.submenuToggles = submenuTogglesSelector;
+    this._selectors.submenuSubtoggles =
+      submenuSubtogglesSelector ?? submenuTogglesSelector;
+    this._selectors.submenus = submenusSelector;
+    this._selectors.submenuTriggers = submenuTriggersSelector ?? "";
 
     // Set menu elements.
     this._elements.menuItems = [];
@@ -376,145 +255,141 @@ class BaseMenu {
     this._elements.rootMenu = isTopLevel ? this : null;
 
     // Set open/close classes.
-    this._openClass = openClass || "";
-    this._closeClass = closeClass || "";
-    this._transitionClass = transitionClass || "";
+    this._classes.expand = expandClass || "";
+    this._classes.collapse = collapseClass || "";
+    this._classes.transition = transitionClass || "";
 
     // Set transition duration.
-    this._transitionDuration = transitionDuration;
-    this._openDuration = openDuration;
-    this._closeDuration = closeDuration;
-
-    // Set the prefix and key.
-    this._prefix = prefix || "";
-    this._key = key || "";
+    this._durations.transition = transitionDuration;
+    this._durations.expand = expandDuration;
+    this._durations.collapse = collapseDuration;
 
     // Set root.
     this._root = isTopLevel;
 
     // Set hover settings.
     this._hoverType = hoverType;
-    this._hoverDelay = hoverDelay;
-    this._enterDelay = enterDelay;
-    this._leaveDelay = leaveDelay;
+    this._delays.hover = hoverDelay;
+    this._delays.enter = enterDelay;
+    this._delays.leave = leaveDelay;
+
+    // Set options passed to the root controller.
+    this._controllerOptions = {
+      breakpoint,
+      mediaQuery,
+      expandInsideBreakpoint,
+      expandOutsideBreakpoint,
+      collapseInsideBreakpoint,
+      collapseOutsideBreakpoint,
+      lockInsideBreakpoint,
+      lockOutsideBreakpoint,
+      unlockInsideBreakpoint,
+      unlockOutsideBreakpoint,
+    };
+
+    // Only top level menus need to store themselves.
+    this._shouldStore = isTopLevel;
+
+    // Bootstrap the component.
+    this._bootstrap();
   }
 
   /**
-   * Initializes the menu.
+   * Registers the menu's validation and initialization event listeners.
    *
-   * The following steps will be taken to initialize the menu:
-   * - Validate that the menu can initialize.
-   * - Find the root menu of the menu tree if it isn't already set.
-   * - Populate all DOM elements within the dom.
-   * - If the current menu is the root menu, set the ID's on the menu, controller,
-   *   and container.
-   * - If the current menu is the root menu _and_ has a controller, initialize
-   *   the controller.
-   * - If the current menu is the root menu, add it to the AccessibleMenu storage in the window.
-   * - Populate the menu elements within the elements.
-   * - Set the transition duration custom prop for the menu.
+   * Before initialization, finds the root menu if it isn't already set.
    *
-   * @public
+   * Validation checks the required DOM elements, controller and container,
+   * root flag, parent menu, and hover type.
    *
-   * @throws {Error} Will throw an Error if validate returns `false`.
+   * @protected
    */
-  initialize() {
-    if (!this._validate()) {
-      throw new Error(
-        `AccessibleMenu: cannot initialize menu. The following errors have been found:\n - ${this.errors.join(
-          "\n - "
-        )}`
-      );
-    }
+  _registerEvents() {
+    super._registerEvents();
 
     // Get the root menu if it doesn't exist.
-    if (this.elements.rootMenu === null) this._findRootMenu(this);
+    this._addInternalEventListener(
+      this.getEventName("preinitialize"),
+      (event) => {
+        if (event.detail.component !== this) return;
+        if (this.elements.rootMenu === null) this._findRootMenu(this);
+      }
+    );
 
-    // Generate the menu's key.
-    this._generateKey();
+    this._addInternalEventListener(this.getEventName("validate"), (event) => {
+      if (event.detail.component !== this) return;
 
-    // Set all of the DOM elements.
-    this._setDOMElements();
+      // DOM checks.
+      if (this.dom.menu === null) {
+        const domChecks = isValidInstance(
+          HTMLElement,
+          { menuElement: this.dom.menu },
+          { shouldThrow: false }
+        );
 
-    if (this.isTopLevel) {
-      // Set the root menu's IDs.
-      this._setIds();
-
-      if (this.dom.controller && this.dom.container) {
-        // Create a new BaseMenuToggle to control the menu.
-        const toggle = new this._MenuToggleType({
-          menuToggleElement: this.dom.controller,
-          parentElement: this.dom.container,
-          controlledMenu: this,
-        });
-
-        // If the toggle isn't a button, add the appropriate role to let
-        // screen readers know it should act like a button.
-        if (!isTag("button", { toggle: toggle.dom.toggle })) {
-          toggle.dom.toggle.setAttribute("role", "button");
+        // Handle DOM check failure.
+        if (!domChecks.status) {
+          this._errors = [...this._errors, ...domChecks.errors];
+          this._valid = false;
         }
-
-        // Set the controller's aria attributes.
-        // These aren't necessarily the same as the standard menu toggle.
-        toggle.dom.toggle.setAttribute("aria-controls", this.dom.menu.id);
-
-        this._elements.controller = toggle;
       }
 
-      // Add the menu to a globally accessible list of menus.
-      window.AccessibleMenu = window.AccessibleMenu || {
-        menus: {},
+      // Controller and container checks.
+      if ((this.dom.controller === null) !== (this.dom.container === null)) {
+        this._errors.push(
+          new TypeError(
+            "controllerElement and containerElement must be provided together."
+          )
+        );
+        this._valid = false;
+      }
+
+      // Boolean checks.
+      const booleans = {
+        isTopLevel: this._root,
       };
 
-      // Initialize the menus storage if it doesn't already exist.
-      if (typeof window.AccessibleMenu.menus !== "object") {
-        window.AccessibleMenu.menus = {};
+      // Check the booleans.
+      const booleanChecks = isValidType("boolean", booleans, {
+        shouldThrow: false,
+      });
+
+      // Handle boolean check failure.
+      if (!booleanChecks.status) {
+        this._errors = [...this._errors, ...booleanChecks.errors];
+        this._valid = false;
       }
 
-      window.AccessibleMenu.menus[this.dom.menu.id] = this;
-    }
+      // Parent menu checks.
+      if (!this._root && this.elements.parentMenu === null) {
+        this._errors.push(new TypeError("A submenu requires a parentMenu."));
+        this._valid = false;
+      } else if (this.elements.parentMenu !== null) {
+        const parentMenuChecks = isValidInstance(
+          BaseMenu,
+          { parentMenu: this.elements.parentMenu },
+          { shouldThrow: false }
+        );
 
-    this._createChildElements();
-    this._setTransitionDurations();
-  }
+        // Handle parent menu check failure.
+        if (!parentMenuChecks.status) {
+          this._errors = [...this._errors, ...parentMenuChecks.errors];
+          this._valid = false;
+        }
+      }
 
-  /**
-   * The DOM elements within the menu.
-   *
-   * @readonly
-   *
-   * @type {Object<HTMLElement, HTMLElement[]>}
-   *
-   * @see _dom
-   */
-  get dom() {
-    return this._dom;
-  }
+      // Hover type checks.
+      const hoverTypeChecks = isValidHoverType(
+        { hoverType: this._hoverType },
+        { shouldThrow: false }
+      );
 
-  /**
-   * The query selectors used by the menu to populate the dom.
-   *
-   * @readonly
-   *
-   * @type {Object<string>}
-   *
-   * @see _selectors
-   */
-  get selectors() {
-    return this._selectors;
-  }
-
-  /**
-   * The declared accessible-menu elements within the menu.
-   *
-   * @readonly
-   *
-   * @type {Object<BaseMenu, BaseMenuToggle, BaseMenuItem[], BaseMenuToggle[]>}
-   *
-   * @see _elements
-   */
-  get elements() {
-    return this._elements;
+      // Handle hover type check failure.
+      if (!hoverTypeChecks.status) {
+        this._errors = [...this._errors, ...hoverTypeChecks.errors];
+        this._valid = false;
+      }
+    });
   }
 
   /**
@@ -554,174 +429,163 @@ class BaseMenu {
   }
 
   /**
-   * An array of error messages generated by the menu.
-   *
-   * @readonly
-   *
-   * @type {string[]}
-   *
-   * @see _errors
-   */
-  get errors() {
-    return this._errors;
-  }
-
-  /**
-   * The class(es) to apply when the menu is open.
+   * The class(es) to apply when the menu is expanded.
    *
    * This functions differently for root vs. submenus.
-   * Submenus will always inherit their root menu's open class(es).
+   * Submenus will always inherit their root menu's expand class(es).
    *
    * @type {string|string[]}
    *
-   * @see _openClass
+   * @see _classes.expand
    */
-  get openClass() {
-    return this.isTopLevel ? this._openClass : this.elements.rootMenu.openClass;
-  }
-
-  set openClass(value) {
-    isValidClassList({ openClass: value });
-
-    if (this._openClass !== value) {
-      this._openClass = value;
-    }
-  }
-
-  /**
-   * The class(es) to apply when the menu is closed.
-   *
-   * This functions differently for root vs. submenus.
-   * Submenus will always inherit their root menu's close class(es).
-   *
-   * @type {string|string[]}
-   *
-   * @see _closeClass
-   */
-  get closeClass() {
+  get expandClass() {
     return this.isTopLevel
-      ? this._closeClass
-      : this.elements.rootMenu.closeClass;
+      ? this._classes.expand
+      : this.elements.rootMenu.expandClass;
   }
 
-  set closeClass(value) {
-    isValidClassList({ closeClass: value });
+  set expandClass(value) {
+    isValidClassList({ expandClass: value });
 
-    if (this._closeClass !== value) {
-      this._closeClass = value;
+    if (this._classes.expand !== value) {
+      this._classes.expand = value;
     }
   }
 
   /**
-   * The class(es) to apply when the menu is transitioning between open and closed.
+   * The class(es) to apply when the menu is collapsed.
+   *
+   * This functions differently for root vs. submenus.
+   * Submenus will always inherit their root menu's collapse class(es).
+   *
+   * @type {string|string[]}
+   *
+   * @see _classes.collapse
+   */
+  get collapseClass() {
+    return this.isTopLevel
+      ? this._classes.collapse
+      : this.elements.rootMenu.collapseClass;
+  }
+
+  set collapseClass(value) {
+    isValidClassList({ collapseClass: value });
+
+    if (this._classes.collapse !== value) {
+      this._classes.collapse = value;
+    }
+  }
+
+  /**
+   * The class(es) to apply when the menu is transitioning between expanded and collapsed.
    *
    * This functions differently for root vs. submenus.
    * Submenus will always inherit their root menu's transition class(es).
    *
    * @type {string|string[]}
    *
-   * @see _transitionClass
+   * @see _classes.transition
    */
   get transitionClass() {
     return this.isTopLevel
-      ? this._transitionClass
+      ? this._classes.transition
       : this.elements.rootMenu.transitionClass;
   }
 
   set transitionClass(value) {
     isValidClassList({ transitionClass: value });
 
-    if (this._transitionClass !== value) {
-      this._transitionClass = value;
+    if (this._classes.transition !== value) {
+      this._classes.transition = value;
     }
   }
 
   /**
-   * The duration time (in milliseconds) for the transition between open and closed states.
+   * The duration time (in milliseconds) for the transition between expanded and collapsed states.
    *
    * This functions differently for root vs. submenus.
    * Submenus will always inherit their root menu's transition duration.
    *
-   * Setting this value will also set the --am-transition-duration CSS custom property on the menu and its descendants.
+   * Setting this value will also set the --am-transition-duration CSS custom property on the menu.
    *
    * @type {number}
    *
-   * @see _transitionDuration
+   * @see _durations.transition
    */
   get transitionDuration() {
     return this.isTopLevel
-      ? this._transitionDuration
+      ? this._durations.transition
       : this.elements.rootMenu.transitionDuration;
   }
 
   set transitionDuration(value) {
     isValidType("number", { transitionDuration: value });
 
-    if (this._transitionDuration !== value) {
-      this._transitionDuration = value;
-      this._setTransitionDurations();
+    if (this._durations.transition !== value) {
+      this._durations.transition = value;
+      this._setCustomProps();
     }
   }
 
   /**
-   * The duration time (in milliseconds) for the transition from closed to open states.
+   * The duration time (in milliseconds) for the transition from collapsed to expanded states.
    *
    * This functions differently for root vs. submenus.
-   * Submenus will always inherit their root menu's openDuration.
+   * Submenus will always inherit their root menu's expandDuration.
    *
-   * If openDuration is set to -1, the transitionDuration value will be used instead.
+   * If expandDuration is set to -1, the transitionDuration value will be used instead.
    *
-   * Setting this value will also set the --am-open-transition-duration CSS custom property on the menu and its descendants.
+   * Setting this value will also set the --am-expand-transition-duration CSS custom property on the menu.
    *
    * @type {number}
    *
-   * @see _openDuration
+   * @see _durations.expand
    */
-  get openDuration() {
-    if (!this.isTopLevel) return this.elements.rootMenu.openDuration;
+  get expandDuration() {
+    if (!this.isTopLevel) return this.elements.rootMenu.expandDuration;
 
-    return this._openDuration === -1
+    return this._durations.expand === -1
       ? this.transitionDuration
-      : this._openDuration;
+      : this._durations.expand;
   }
 
-  set openDuration(value) {
-    isValidType("number", { openDuration: value });
+  set expandDuration(value) {
+    isValidType("number", { expandDuration: value });
 
-    if (this._openDuration !== value) {
-      this._openDuration = value;
-      this._setTransitionDurations();
+    if (this._durations.expand !== value) {
+      this._durations.expand = value;
+      this._setCustomProps();
     }
   }
 
   /**
-   * The duration time (in milliseconds) for the transition from open to closed states.
+   * The duration time (in milliseconds) for the transition from expanded to collapsed states.
    *
    * This functions differently for root vs. submenus.
-   * Submenus will always inherit their root menu's closeDuration.
+   * Submenus will always inherit their root menu's collapseDuration.
    *
-   * If closeDuration is set to -1, the transitionDuration value will be used instead.
+   * If collapseDuration is set to -1, the transitionDuration value will be used instead.
    *
-   * Setting this value will also set the --am-close-transition-duration CSS custom property on the menu and its descendants.
+   * Setting this value will also set the --am-collapse-transition-duration CSS custom property on the menu.
    *
    * @type {number}
    *
-   * @see _closeDuration
+   * @see _durations.collapse
    */
-  get closeDuration() {
-    if (!this.isTopLevel) return this.elements.rootMenu.closeDuration;
+  get collapseDuration() {
+    if (!this.isTopLevel) return this.elements.rootMenu.collapseDuration;
 
-    return this._closeDuration === -1
+    return this._durations.collapse === -1
       ? this.transitionDuration
-      : this._closeDuration;
+      : this._durations.collapse;
   }
 
-  set closeDuration(value) {
-    isValidType("number", { closeDuration: value });
+  set collapseDuration(value) {
+    isValidType("number", { collapseDuration: value });
 
-    if (this._closeDuration !== value) {
-      this._closeDuration = value;
-      this._setTransitionDurations();
+    if (this._durations.collapse !== value) {
+      this._durations.collapse = value;
+      this._setCustomProps();
     }
   }
 
@@ -733,8 +597,8 @@ class BaseMenu {
    *   will set the current child to the index of the last menu item in the menu.
    *
    * If the current menu has a parent menu _and_ the menu's
-   * current event is "mouse", The parent menu
-   * will have it's current child updated as well to help with transitioning
+   * current event is "mouse" or "character", the parent menu
+   * will have its current child updated as well to help with transitioning
    * between mouse and keyboard navigation.
    *
    * @type {number}
@@ -747,6 +611,10 @@ class BaseMenu {
 
   set currentChild(value) {
     isValidType("number", { currentChild: value });
+
+    if (!Number.isInteger(value)) {
+      throw new RangeError("currentChild must be a finite integer.");
+    }
 
     /**
      * Update the parent menu's current child to make sure clicks
@@ -787,14 +655,13 @@ class BaseMenu {
 
     if (value < -1) {
       this._currentChild = -1;
-      setParentChild(this);
     } else if (value >= this.elements.menuItems.length) {
       this._currentChild = this.elements.menuItems.length - 1;
-      setParentChild(this);
-    } else if (this.focusChild !== value) {
+    } else if (this.currentChild !== value) {
       this._currentChild = value;
-      setParentChild(this);
     }
+
+    setParentChild(this);
   }
 
   /**
@@ -810,15 +677,11 @@ class BaseMenu {
    * @see _focusState
    */
   get focusState() {
-    return this._focusState;
+    return super.focusState;
   }
 
   set focusState(value) {
-    isValidState({ focusState: value });
-
-    if (this._focusState !== value) {
-      this._focusState = value;
-    }
+    super.focusState = value;
 
     if (
       this.elements.submenuToggles.length > 0 &&
@@ -835,27 +698,27 @@ class BaseMenu {
   }
 
   /**
-   * The last event triggered on the menu.
+   * The last event triggered anywhere in the menu tree.
+   *
+   * The root menu stores this value. Setting it on a submenu updates the root.
    *
    * @type {string}
    *
    * @see _currentEvent
    */
   get currentEvent() {
-    return this._currentEvent;
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    return menu && menu !== this ? menu.currentEvent : super.currentEvent;
   }
 
   set currentEvent(value) {
-    isValidEvent({ currentEvent: value });
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
 
-    if (this._currentEvent !== value) {
-      this._currentEvent = value;
-
-      if (this.elements.submenuToggles.length > 0) {
-        this.elements.submenuToggles.forEach((submenuToggle) => {
-          submenuToggle.elements.controlledMenu.currentEvent = value;
-        });
-      }
+    if (menu && menu !== this) {
+      menu.currentEvent = value;
+    } else {
+      super.currentEvent = value;
     }
   }
 
@@ -900,17 +763,17 @@ class BaseMenu {
    *
    * @type {number}
    *
-   * @see _hoverDelay
+   * @see _delays.hover
    */
   get hoverDelay() {
-    return this._root ? this._hoverDelay : this.elements.rootMenu.hoverDelay;
+    return this._root ? this._delays.hover : this.elements.rootMenu.hoverDelay;
   }
 
   set hoverDelay(value) {
     isValidType("number", { hoverDelay: value });
 
-    if (this._hoverDelay !== value) {
-      this._hoverDelay = value;
+    if (this._delays.hover !== value) {
+      this._delays.hover = value;
     }
   }
 
@@ -924,19 +787,19 @@ class BaseMenu {
    *
    * @type {number}
    *
-   * @see _enterDelay
+   * @see _delays.enter
    */
   get enterDelay() {
-    if (this._enterDelay === -1) return this.hoverDelay;
+    if (this._delays.enter === -1) return this.hoverDelay;
 
-    return this._root ? this._enterDelay : this.elements.rootMenu.enterDelay;
+    return this._root ? this._delays.enter : this.elements.rootMenu.enterDelay;
   }
 
   set enterDelay(value) {
     isValidType("number", { enterDelay: value });
 
-    if (this._enterDelay !== value) {
-      this._enterDelay = value;
+    if (this._delays.enter !== value) {
+      this._delays.enter = value;
     }
   }
 
@@ -950,20 +813,393 @@ class BaseMenu {
    *
    * @type {number}
    *
-   * @see _leaveDelay
+   * @see _delays.leave
    */
   get leaveDelay() {
-    if (this._leaveDelay === -1) return this.hoverDelay;
+    if (this._delays.leave === -1) return this.hoverDelay;
 
-    return this._root ? this._leaveDelay : this.elements.rootMenu.leaveDelay;
+    return this._root ? this._delays.leave : this.elements.rootMenu.leaveDelay;
   }
 
   set leaveDelay(value) {
     isValidType("number", { leaveDelay: value });
 
-    if (this._leaveDelay !== value) {
-      this._leaveDelay = value;
+    if (this._delays.leave !== value) {
+      this._delays.leave = value;
     }
+  }
+
+  /**
+   * The breakpoint passed to the root controller.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the options that will be passed to it.
+   * Setting this value updates the root controller without making the menu
+   * itself responsive. Submenus use their root menu's value.
+   *
+   * @type {string}
+   */
+  get breakpoint() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.breakpoint;
+
+    return this.elements.controller
+      ? this.elements.controller.breakpoint
+      : this._controllerOptions.breakpoint;
+  }
+
+  set breakpoint(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.breakpoint = value;
+      return;
+    }
+
+    isValidType("string", { breakpoint: value });
+
+    if (this.elements.controller) this.elements.controller.breakpoint = value;
+
+    this._controllerOptions.breakpoint = value;
+  }
+
+  /**
+   * The media query passed to the root controller.
+   * Uses the breakpoint to generate the query when no explicit query is set.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the options that will be passed to it.
+   * Setting this value updates the root controller without making the menu
+   * itself responsive. Submenus use their root menu's value.
+   *
+   * @type {string}
+   */
+  get mediaQuery() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.mediaQuery;
+
+    if (this.elements.controller) return this.elements.controller.mediaQuery;
+
+    if (this._controllerOptions.mediaQuery !== "") {
+      return this._controllerOptions.mediaQuery;
+    }
+
+    if (this.breakpoint === "") return "";
+
+    return `(width <= ${this.breakpoint})`;
+  }
+
+  set mediaQuery(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.mediaQuery = value;
+      return;
+    }
+
+    isValidType("string", { mediaQuery: value });
+
+    if (this.elements.controller) this.elements.controller.mediaQuery = value;
+
+    this._controllerOptions.mediaQuery = value;
+  }
+
+  /**
+   * A flag to expand the root controller when its media query matches.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the option that will be passed to it.
+   * Submenus read and update their root menu's value.
+   * Changes take effect the next time the controller handles a media query match.
+   *
+   * @type {boolean}
+   */
+  get expandInsideBreakpoint() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.expandInsideBreakpoint;
+
+    return this.elements.controller
+      ? this.elements.controller.expandInsideBreakpoint
+      : this._controllerOptions.expandInsideBreakpoint;
+  }
+
+  set expandInsideBreakpoint(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.expandInsideBreakpoint = value;
+      return;
+    }
+
+    isValidType("boolean", { expandInsideBreakpoint: value });
+
+    if (this.elements.controller) {
+      this.elements.controller.expandInsideBreakpoint = value;
+    }
+
+    this._controllerOptions.expandInsideBreakpoint = value;
+  }
+
+  /**
+   * A flag to expand the root controller when its media query does not match.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the option that will be passed to it.
+   * Submenus read and update their root menu's value.
+   * Changes take effect the next time the controller handles a media query match.
+   *
+   * @type {boolean}
+   */
+  get expandOutsideBreakpoint() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.expandOutsideBreakpoint;
+
+    return this.elements.controller
+      ? this.elements.controller.expandOutsideBreakpoint
+      : this._controllerOptions.expandOutsideBreakpoint;
+  }
+
+  set expandOutsideBreakpoint(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.expandOutsideBreakpoint = value;
+      return;
+    }
+
+    isValidType("boolean", { expandOutsideBreakpoint: value });
+
+    if (this.elements.controller) {
+      this.elements.controller.expandOutsideBreakpoint = value;
+    }
+
+    this._controllerOptions.expandOutsideBreakpoint = value;
+  }
+
+  /**
+   * A flag to collapse the root controller when its media query matches.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the option that will be passed to it.
+   * Submenus read and update their root menu's value.
+   * Changes take effect the next time the controller handles a media query match.
+   *
+   * @type {boolean}
+   */
+  get collapseInsideBreakpoint() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.collapseInsideBreakpoint;
+
+    return this.elements.controller
+      ? this.elements.controller.collapseInsideBreakpoint
+      : this._controllerOptions.collapseInsideBreakpoint;
+  }
+
+  set collapseInsideBreakpoint(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.collapseInsideBreakpoint = value;
+      return;
+    }
+
+    isValidType("boolean", { collapseInsideBreakpoint: value });
+
+    if (this.elements.controller) {
+      this.elements.controller.collapseInsideBreakpoint = value;
+    }
+
+    this._controllerOptions.collapseInsideBreakpoint = value;
+  }
+
+  /**
+   * A flag to collapse the root controller when its media query does not match.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the option that will be passed to it.
+   * Submenus read and update their root menu's value.
+   * Changes take effect the next time the controller handles a media query match.
+   *
+   * @type {boolean}
+   */
+  get collapseOutsideBreakpoint() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.collapseOutsideBreakpoint;
+
+    return this.elements.controller
+      ? this.elements.controller.collapseOutsideBreakpoint
+      : this._controllerOptions.collapseOutsideBreakpoint;
+  }
+
+  set collapseOutsideBreakpoint(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.collapseOutsideBreakpoint = value;
+      return;
+    }
+
+    isValidType("boolean", { collapseOutsideBreakpoint: value });
+
+    if (this.elements.controller) {
+      this.elements.controller.collapseOutsideBreakpoint = value;
+    }
+
+    this._controllerOptions.collapseOutsideBreakpoint = value;
+  }
+
+  /**
+   * A flag to lock the root controller when its media query matches.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the option that will be passed to it.
+   * Submenus read and update their root menu's value.
+   * Changes take effect the next time the controller handles a media query match.
+   *
+   * @type {boolean}
+   */
+  get lockInsideBreakpoint() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.lockInsideBreakpoint;
+
+    return this.elements.controller
+      ? this.elements.controller.lockInsideBreakpoint
+      : this._controllerOptions.lockInsideBreakpoint;
+  }
+
+  set lockInsideBreakpoint(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.lockInsideBreakpoint = value;
+      return;
+    }
+
+    isValidType("boolean", { lockInsideBreakpoint: value });
+
+    if (this.elements.controller) {
+      this.elements.controller.lockInsideBreakpoint = value;
+    }
+
+    this._controllerOptions.lockInsideBreakpoint = value;
+  }
+
+  /**
+   * A flag to lock the root controller when its media query does not match.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the option that will be passed to it.
+   * Submenus read and update their root menu's value.
+   * Changes take effect the next time the controller handles a media query match.
+   *
+   * @type {boolean}
+   */
+  get lockOutsideBreakpoint() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.lockOutsideBreakpoint;
+
+    return this.elements.controller
+      ? this.elements.controller.lockOutsideBreakpoint
+      : this._controllerOptions.lockOutsideBreakpoint;
+  }
+
+  set lockOutsideBreakpoint(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.lockOutsideBreakpoint = value;
+      return;
+    }
+
+    isValidType("boolean", { lockOutsideBreakpoint: value });
+
+    if (this.elements.controller) {
+      this.elements.controller.lockOutsideBreakpoint = value;
+    }
+
+    this._controllerOptions.lockOutsideBreakpoint = value;
+  }
+
+  /**
+   * A flag to unlock the root controller when its media query matches.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the option that will be passed to it.
+   * Submenus read and update their root menu's value.
+   * Changes take effect the next time the controller handles a media query match.
+   *
+   * @type {boolean}
+   */
+  get unlockInsideBreakpoint() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.unlockInsideBreakpoint;
+
+    return this.elements.controller
+      ? this.elements.controller.unlockInsideBreakpoint
+      : this._controllerOptions.unlockInsideBreakpoint;
+  }
+
+  set unlockInsideBreakpoint(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.unlockInsideBreakpoint = value;
+      return;
+    }
+
+    isValidType("boolean", { unlockInsideBreakpoint: value });
+
+    if (this.elements.controller) {
+      this.elements.controller.unlockInsideBreakpoint = value;
+    }
+
+    this._controllerOptions.unlockInsideBreakpoint = value;
+  }
+
+  /**
+   * A flag to unlock the root controller when its media query does not match.
+   *
+   * Reads the controller's current value when it exists. Before the controller
+   * is created, reads the option that will be passed to it.
+   * Submenus read and update their root menu's value.
+   * Changes take effect the next time the controller handles a media query match.
+   *
+   * @type {boolean}
+   */
+  get unlockOutsideBreakpoint() {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) return menu.unlockOutsideBreakpoint;
+
+    return this.elements.controller
+      ? this.elements.controller.unlockOutsideBreakpoint
+      : this._controllerOptions.unlockOutsideBreakpoint;
+  }
+
+  set unlockOutsideBreakpoint(value) {
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
+
+    if (menu && menu !== this) {
+      menu.unlockOutsideBreakpoint = value;
+      return;
+    }
+
+    isValidType("boolean", { unlockOutsideBreakpoint: value });
+
+    if (this.elements.controller) {
+      this.elements.controller.unlockOutsideBreakpoint = value;
+    }
+
+    this._controllerOptions.unlockOutsideBreakpoint = value;
   }
 
   /**
@@ -991,317 +1227,75 @@ class BaseMenu {
   /**
    * A flag to check if the menu's focus methods should _actually_ move the focus in the DOM.
    *
+   * Submenus use the root menu's value.
+   *
    * This will be `false` unless any of the following criteria are met:
    * - The menu's current event is "keyboard".
    * - The menu's current event is "character".
-   * - The menu's current event is "mouse" _and_ the menu's
-   *   hover type is "dynamic".
+   * - The menu's current event is "mouse", its hover type is "dynamic", and
+   *   dynamic hover has been enabled by expansion or a root menu item click.
    *
    * @readonly
    *
    * @type {boolean}
    */
   get shouldFocus() {
-    let check = false;
+    const menu = this.elements.rootMenu || this.elements.parentMenu;
 
-    if (this.currentEvent === "keyboard" || this.currentEvent === "character") {
-      check = true;
-    }
+    if (menu && menu !== this) return menu.shouldFocus;
 
-    if (this.currentEvent === "mouse" && this.hoverType === "dynamic") {
-      check = true;
-    }
-
-    return check;
+    return (
+      super.shouldFocus ||
+      this.currentEvent === "character" ||
+      (this.currentEvent === "mouse" &&
+        this.hoverType === "dynamic" &&
+        this.dynamicHoverEnabled)
+    );
   }
 
   /**
-   * A flag to check if the menu can dynamically hover.
+   * A flag that enables dynamic hover after a submenu expands or a root menu item is clicked.
+   * Automatic expansion from a media query does not change this value.
    *
    * This functions differently for root vs. submenus.
-   * Submenus will always inherit their root menu's hasOpened.
+   * Submenus will always inherit their root menu's dynamicHoverEnabled.
    *
    * @type {boolean}
    *
-   * @see _hasOpened
+   * @see _dynamicHoverEnabled
    */
-  get hasOpened() {
-    return this._root ? this._hasOpened : this.elements.rootMenu.hasOpened;
+  get dynamicHoverEnabled() {
+    return this._root
+      ? this._dynamicHoverEnabled
+      : this.elements.rootMenu.dynamicHoverEnabled;
   }
 
-  set hasOpened(value) {
-    isValidType("boolean", { hasOpened: value });
+  set dynamicHoverEnabled(value) {
+    isValidType("boolean", { dynamicHoverEnabled: value });
 
-    if (this._hasOpened !== value) {
-      this._hasOpened = value;
-    }
-  }
-
-  /**
-   * Validates all aspects of the menu to ensure proper functionality.
-   *
-   * @protected
-   *
-   * @return {boolean} - The result of the validation.
-   */
-  _validate() {
-    let check = true;
-
-    // HTML element checks.
-    let htmlElementChecks;
-
-    if (this._dom.container !== null || this._dom.controller !== null) {
-      htmlElementChecks = isValidInstance(HTMLElement, {
-        menuElement: this._dom.menu,
-        controllerElement: this._dom.controller,
-        containerElement: this._dom.container,
-      });
-    } else {
-      htmlElementChecks = isValidInstance(HTMLElement, {
-        menuElement: this._dom.menu,
-      });
-    }
-
-    if (!htmlElementChecks.status) {
-      this._errors.push(htmlElementChecks.error.message);
-      check = false;
-    }
-
-    // Query selector checks.
-    let querySelectorChecks;
-
-    if (this._selectors.submenuItems !== "") {
-      querySelectorChecks = isQuerySelector({
-        menuItemSelector: this._selectors.menuItems,
-        menuLinkSelector: this._selectors.menuLinks,
-        submenuItemSelector: this._selectors.submenuItems,
-        submenuToggleSelector: this._selectors.submenuToggles,
-        submenuSelector: this._selectors.submenus,
-      });
-    } else {
-      querySelectorChecks = isQuerySelector({
-        menuItemSelector: this._selectors.menuItems,
-        menuLinkSelector: this._selectors.menuLinks,
-      });
-    }
-
-    if (!querySelectorChecks.status) {
-      this._errors.push(querySelectorChecks.error.message);
-      check = false;
-    }
-
-    // Class list checks.
-    if (this._openClass !== "") {
-      const openClassCheck = isValidClassList({ openClass: this._openClass });
-
-      if (!openClassCheck.status) {
-        this._errors.push(openClassCheck.error.message);
-        check = false;
-      }
-    }
-
-    if (this._closeClass !== "") {
-      const closeClassCheck = isValidClassList({
-        closeClass: this._closeClass,
-      });
-
-      if (!closeClassCheck.status) {
-        this._errors.push(closeClassCheck.error.message);
-        check = false;
-      }
-    }
-
-    if (this._transitionClass !== "") {
-      const transitionClassCheck = isValidClassList({
-        transitionClass: this._transitionClass,
-      });
-
-      if (!transitionClassCheck.status) {
-        this._errors.push(transitionClassCheck.error.message);
-        check = false;
-      }
-    }
-
-    // Transition duration check.
-    const transitionDurationCheck = isValidType("number", {
-      transitionDuration: this._transitionDuration,
-    });
-
-    if (!transitionDurationCheck.status) {
-      this._errors.push(transitionDurationCheck.error.message);
-      check = false;
-    }
-
-    // Open duration check.
-    const openDurationCheck = isValidType("number", {
-      openDuration: this._openDuration,
-    });
-
-    if (!openDurationCheck.status) {
-      this._errors.push(openDurationCheck.error.message);
-      check = false;
-    }
-
-    // Close duration check.
-    const closeDurationCheck = isValidType("number", {
-      closeDuration: this._closeDuration,
-    });
-
-    if (!closeDurationCheck.status) {
-      this._errors.push(closeDurationCheck.error.message);
-      check = false;
-    }
-
-    // Top level check.
-    const topLevelCheck = isValidType("boolean", { isTopLevel: this._root });
-
-    if (!topLevelCheck.status) {
-      this._errors.push(topLevelCheck.error.message);
-      check = false;
-    }
-
-    // Parent menu check.
-    if (this._elements.parentMenu !== null) {
-      const parentCheck = isValidInstance(BaseMenu, {
-        parentMenu: this._elements.parentMenu,
-      });
-
-      if (!parentCheck.status) {
-        this._errors.push(parentCheck.error.message);
-        check = false;
-      }
-    }
-
-    // Hover type check.
-    const hoverTypeCheck = isValidHoverType({ hoverType: this._hoverType });
-
-    if (!hoverTypeCheck.status) {
-      this._errors.push(hoverTypeCheck.error.message);
-      check = false;
-    }
-
-    // Hover delay check.
-    const hoverDelayCheck = isValidType("number", {
-      hoverDelay: this._hoverDelay,
-    });
-
-    if (!hoverDelayCheck.status) {
-      this._errors.push(hoverDelayCheck.error.message);
-      check = false;
-    }
-
-    // Enter delay check.
-    const enterDelayCheck = isValidType("number", {
-      enterDelay: this._enterDelay,
-    });
-
-    if (!enterDelayCheck.status) {
-      this._errors.push(enterDelayCheck.error.message);
-      check = false;
-    }
-
-    // Leave delay check.
-    const leaveDelayCheck = isValidType("number", {
-      leaveDelay: this._leaveDelay,
-    });
-
-    if (!leaveDelayCheck.status) {
-      this._errors.push(leaveDelayCheck.error.message);
-      check = false;
-    }
-
-    // Key check.
-    if (this._key !== "") {
-      // Check the key.
-      const keyCheck = isValidType("string", { key: this._key });
-
-      // Handle key check failure.
-      if (!keyCheck.status) {
-        this._errors.push(keyCheck.error.message);
-        check = false;
-      }
-    }
-
-    // Prefix check.
-    const prefixCheck = isValidType("string", { prefix: this._prefix });
-
-    if (!prefixCheck.status) {
-      this._errors.push(prefixCheck.error.message);
-      check = false;
-    }
-
-    return check;
-  }
-
-  /**
-   * Sets DOM elements within the menu.
-   *
-   * Elements that are not stored inside an array cannot be set through this method.
-   *
-   * @protected
-   *
-   * @param {string}      elementType            - The type of element to populate.
-   * @param {HTMLElement} [base = this.dom.menu] - The element used as the base for the querySelect.
-   * @param {boolean}     [overwrite = true]     - A flag to set if the existing elements will be overwritten.
-   */
-  _setDOMElementType(elementType, base = this.dom.menu, overwrite = true) {
-    if (typeof this.selectors[elementType] === "string") {
-      if (!Array.isArray(this.dom[elementType])) {
-        throw new Error(
-          `AccessibleMenu: The "${elementType}" element cannot be set through _setDOMElementType.`
-        );
-      }
-
-      if (base !== this.dom.menu) isValidInstance(HTMLElement, { base });
-
-      // Get the all elements matching the selector in the base.
-      const domElements = Array.from(
-        base.querySelectorAll(this.selectors[elementType])
-      );
-
-      // Filter the elements so only direct children of the base are kept.
-      const filteredElements = domElements.filter(
-        (item) => item.parentElement === base
-      );
-
-      if (overwrite) {
-        this._dom[elementType] = filteredElements;
-      } else {
-        this._dom[elementType] = [
-          ...this._dom[elementType],
-          ...filteredElements,
-        ];
-      }
-    } else {
-      throw new Error(
-        `AccessibleMenu: "${elementType}" is not a valid element type within the menu.`
-      );
+    if (this._dynamicHoverEnabled !== value) {
+      this._dynamicHoverEnabled = value;
     }
   }
 
   /**
-   * Resets DOM elements within the menu.
+   * Additional options to pass when creating a child menu.
    *
-   * Elements that are not stored inside an array cannot be reset through this method.
+   * Subclasses can override this getter to use their current selector values.
+   * The options are read when the child menu is created.
    *
    * @protected
    *
-   * @param {string} elementType - The type of element to clear.
+   * @readonly
+   *
+   * @type {object}
    */
-  _resetDOMElementType(elementType) {
-    if (typeof this.dom[elementType] !== "undefined") {
-      if (!Array.isArray(this.dom[elementType])) {
-        throw new Error(
-          `AccessibleMenu: The "${elementType}" element cannot be reset through _resetDOMElementType.`
-        );
-      }
-
-      this._dom[elementType] = [];
-    } else {
-      throw new Error(
-        `AccessibleMenu: "${elementType}" is not a valid element type within the menu.`
-      );
-    }
+  get _submenuOptions() {
+    return {
+      submenuTogglesSelector: this.selectors.submenuSubtoggles,
+      submenuSubtogglesSelector: this.selectors.submenuSubtoggles,
+      submenuTriggersSelector: this.selectors.submenuTriggers,
+    };
   }
 
   /**
@@ -1313,37 +1307,49 @@ class BaseMenu {
    * @protected
    */
   _setDOMElements() {
-    this._setDOMElementType("menuItems");
+    this._setDOMElementType("menuItems", {
+      context: this.dom.menu,
+      strict: true,
+    });
 
     if (this.selectors.submenuItems !== "") {
-      this._setDOMElementType("submenuItems");
+      this._setDOMElementType("submenuItems", {
+        context: this.dom.menu,
+        strict: true,
+      });
 
       this._resetDOMElementType("submenuToggles");
       this._resetDOMElementType("submenus");
 
       this.dom.submenuItems.forEach((item) => {
-        this._setDOMElementType("submenuToggles", item, false);
-        this._setDOMElementType("submenus", item, false);
+        this._setDOMElementType("submenuToggles", {
+          context: item,
+          overwrite: false,
+          strict: true,
+        });
+        this._setDOMElementType("submenus", {
+          context: item,
+          overwrite: false,
+          strict: true,
+        });
+      });
+    }
+
+    this._resetDOMElementType("submenuTriggers");
+
+    if (this.selectors.submenuTriggers !== "") {
+      this.dom.submenuToggles.forEach((controller) => {
+        this._setDOMElementType("submenuTriggers", {
+          context: controller,
+          overwrite: false,
+          strict: true,
+        });
       });
     }
   }
 
   /**
-   * Generates a key for the menu.
-   *
-   * @param {boolean} [regenerate = false] - A flag to determine if the key should be regenerated.
-   */
-  _generateKey(regenerate = false) {
-    if (this.key === "" || regenerate) {
-      this._key = Math.random()
-        .toString(36)
-        .replace(/[^a-z]+/g, "")
-        .substring(0, 10);
-    }
-  }
-
-  /**
-   * Sets the IDs of the menu and it's elements if they do not already exist.
+   * Sets the IDs of the menu and its elements if they do not already exist.
    *
    * The generated IDs use the key and follow the format:
    *  - menu: `menu-${key}`
@@ -1361,6 +1367,55 @@ class BaseMenu {
     if (this.dom.controller) {
       this.dom.controller.id =
         this.dom.controller.id || `menu-controller-${this.key}`;
+    }
+
+    this._id = this.dom.menu.id;
+  }
+
+  /**
+   * Sets the ARIA attributes on the root controller.
+   *
+   * @protected
+   */
+  _setAriaAttributes() {
+    if (this.isTopLevel && this.dom.controller && this.dom.container) {
+      const controller = this.dom.controller;
+      // If the toggle isn't a button, add the appropriate role to let
+      // screen readers know it should act like a button.
+      if (!isTag("button", { controller }, { shouldThrow: false }).status) {
+        controller.setAttribute("role", "button");
+      }
+
+      // Set the controller's aria attributes.
+      // These aren't necessarily the same as the standard menu toggle.
+      controller.setAttribute("aria-controls", this.dom.menu.id);
+    }
+  }
+
+  /**
+   * Creates and initializes the root controller.
+   *
+   * @protected
+   */
+  _createController() {
+    if (!this.isTopLevel || !this.dom.controller || !this.dom.container) {
+      return;
+    }
+
+    if (this.elements.controller === null) {
+      this._elements.controller = new this._MenuToggleType({
+        menuToggleElement: this.dom.controller,
+        expanded: this.dom.controller.getAttribute("aria-expanded") === "true",
+        controlledMenu: this,
+        ...this._controllerOptions,
+      });
+    }
+
+    if (
+      !this.elements.controller.isInitialized &&
+      this.elements.controller.isValid
+    ) {
+      this.elements.controller.initialize();
     }
   }
 
@@ -1384,97 +1439,167 @@ class BaseMenu {
   /**
    * Creates and initializes all menu items and submenus.
    *
+   * By default, a submenu has one menu item that acts as its toggle.
+   * Subclasses can set _splitMenuLinks to true to create a separate menu item
+   * for the navigation link when the link and toggle are different elements.
+   *
    * @protected
    */
   _createChildElements() {
-    this.dom.menuItems.forEach((element) => {
-      let menuItem;
+    this._createController();
 
-      if (this.dom.submenuItems.includes(element)) {
-        // The menu's toggle controller DOM element.
-        const toggler = element.querySelector(this.selectors.submenuToggles);
-        // The actual menu DOM element.
-        const submenu = element.querySelector(this.selectors.submenus);
+    this.dom.menuItems.forEach((element) => {
+      let toggle = null;
+      const isSubmenuItem = this.dom.submenuItems.includes(element);
+      const submenu = isSubmenuItem
+        ? element.querySelector(this.selectors.submenus)
+        : null;
+
+      // Only look for controls in this menu item. A link or toggle inside its
+      // child menu belongs to that child, not to the item containing it.
+      let toggler = null;
+
+      if (isSubmenuItem || this._splitMenuLinks) {
+        const toggles = Array.from(
+          element.querySelectorAll(this.selectors.submenuToggles)
+        );
+
+        toggler =
+          toggles.find((candidate) => !submenu?.contains(candidate)) ?? null;
+      }
+
+      // Prefer a separate navigation link, even if the toggle appears first.
+      // If there is no separate link, use the toggle as the menu item's link.
+      const links = Array.from(
+        element.querySelectorAll(this.selectors.menuLinks)
+      );
+      const link =
+        links.find(
+          (candidate) => candidate !== toggler && !submenu?.contains(candidate)
+        ) ?? toggler;
+
+      if (isSubmenuItem) {
+        const trigger =
+          this.dom.submenuTriggers.find((candidate) =>
+            toggler?.contains(candidate)
+          ) ?? null;
 
         // Create the new menu and initialize it.
         const menu = new this._MenuType({
           menuElement: submenu,
-          menuItemSelector: this.selectors.menuItems,
-          menuLinkSelector: this.selectors.menuLinks,
-          submenuItemSelector: this.selectors.submenuItems,
-          submenuToggleSelector: this.selectors.submenuToggles,
-          submenuSelector: this.selectors.submenus,
-          openClass: this.openClass,
-          closeClass: this.closeClass,
+          menuItemsSelector: this.selectors.menuItems,
+          menuLinksSelector: this.selectors.menuLinks,
+          submenuItemsSelector: this.selectors.submenuItems,
+          submenuTogglesSelector: this.selectors.submenuToggles,
+          submenusSelector: this.selectors.submenus,
+          expandClass: this.expandClass,
+          collapseClass: this.collapseClass,
           transitionClass: this.transitionClass,
           transitionDuration: this.transitionDuration,
-          openDuration: this.openDuration,
-          closeDuration: this.closeDuration,
+          expandDuration: this.expandDuration,
+          collapseDuration: this.collapseDuration,
           isTopLevel: false,
           parentMenu: this,
           hoverType: this.hoverType,
           hoverDelay: this.hoverDelay,
           enterDelay: this.enterDelay,
           leaveDelay: this.leaveDelay,
+          ...this._submenuOptions,
         });
 
+        if (!menu.isInitialized) menu.initialize();
+
         // Create the new menu toggle.
-        const toggle = new this._MenuToggleType({
+        toggle = new this._MenuToggleType({
           menuToggleElement: toggler,
-          parentElement: element,
+          expanded: toggler?.getAttribute("aria-expanded") === "true",
+          triggerElement: trigger,
           controlledMenu: menu,
           parentMenu: this,
         });
 
+        if (!toggle.isInitialized) toggle.initialize();
+
         // Add the toggle to the list of toggles.
         this._elements.submenuToggles.push(toggle);
-
-        // Create a new menu item.
-        menuItem = new this._MenuItemType({
-          menuItemElement: element,
-          menuLinkElement: toggler,
-          parentMenu: this,
-          isSubmenuItem: true,
-          childMenu: menu,
-          toggle,
-        });
-      } else {
-        const link = element.querySelector(this.selectors.menuLinks);
-
-        // Create a new menu item.
-        menuItem = new this._MenuItemType({
-          menuItemElement: element,
-          menuLinkElement: link,
-          parentMenu: this,
-        });
       }
 
-      this._elements.menuItems.push(menuItem);
+      // A single list item can contain both a navigation link and a toggle.
+      // Keep their menu items in the same order as the existing top link menu.
+      this._elements.menuItems.push(
+        ...this._createMenuItems({
+          menuItemElement: element,
+          menuLinkElement: link,
+          toggle,
+          splitMenuLinks: this._splitMenuLinks,
+        })
+      );
     });
   }
 
   /**
-   * Clears the hover timeout.
+   * Creates the menu items for a link and its submenu toggle.
    *
-   * @protected
-   */
-  _clearTimeout() {
-    clearTimeout(this._hoverTimeout);
-  }
-
-  /**
-   * Sets the hover timeout.
+   * When the link and toggle are separate, the link's sibling points to the
+   * toggle's menu item. This lets a subclass find the submenu from either item
+   * without making a click on the navigation link also toggle the submenu.
    *
    * @protected
    *
-   * @param {Function} callback - The callback function to execute.
-   * @param {number}   delay    - The delay time in milliseconds.
+   * @param {object}          options                         - The options for creating the menu items.
+   * @param {HTMLElement}     options.menuItemElement         - The element containing the link and toggle.
+   * @param {HTMLElement}     options.menuLinkElement         - The menu item's link in the DOM.
+   * @param {?BaseMenuToggle} [options.toggle = null]         - The controller for the child menu.
+   * @param {boolean}         [options.splitMenuLinks = false] - A flag to create separate menu items for links and toggles.
+   * @return {BaseMenuItem[]} The initialized menu items, with the navigation link before its separate toggle.
    */
-  _setTimeout(callback, delay) {
-    isValidType("function", { callback });
-    isValidType("number", { delay });
+  _createMenuItems({
+    menuItemElement,
+    menuLinkElement,
+    toggle = null,
+    splitMenuLinks = false,
+  }) {
+    const items = [];
+    let toggleItem = null;
 
-    this._hoverTimeout = setTimeout(callback, delay);
+    // Most menu types use the toggle itself as the menu item's link.
+    // Only use the separate navigation link when the subclass asks for it.
+    const link =
+      toggle && !splitMenuLinks ? toggle.dom.controller : menuLinkElement;
+
+    // Create a separate toggle item only when a different link was provided.
+    // If the same element acts as both, it still needs just one menu item.
+    if (splitMenuLinks && toggle && menuLinkElement !== toggle.dom.controller) {
+      toggleItem = new this._MenuItemType({
+        menuItemElement,
+        menuLinkElement: toggle.dom.controller,
+        parentMenu: this,
+        isSubmenuItem: true,
+        childMenu: toggle.elements.controlledMenu,
+        toggle,
+      });
+
+      if (!toggleItem.isInitialized) toggleItem.initialize();
+    }
+
+    const isSubmenuItem = toggle !== null && toggleItem === null;
+    const menuItem = new this._MenuItemType({
+      menuItemElement,
+      menuLinkElement: link,
+      parentMenu: this,
+      isSubmenuItem,
+      childMenu: isSubmenuItem ? toggle.elements.controlledMenu : null,
+      toggle: isSubmenuItem ? toggle : null,
+      submenuSibling: toggleItem,
+    });
+
+    if (!menuItem.isInitialized) menuItem.initialize();
+
+    items.push(menuItem);
+
+    if (toggleItem !== null) items.push(toggleItem);
+
+    return items;
   }
 
   /**
@@ -1485,14 +1610,14 @@ class BaseMenu {
    *   to "self" and select the item. Each ancestor menu selects the item
    *   that owns the focused submenu without moving focus.
    * - Adds a `focusout` listener to the menu so when the menu loses focus,
-   *   its focus state is cleared. Submenus collapse if _closeChildrenOnBlur
+   *   its focus state is cleared. Submenus collapse if _collapseChildrenOnBlur
    *   is true.
    *
    * @protected
    */
   _handleFocus() {
     this.elements.menuItems.forEach((menuItem, index) => {
-      menuItem.dom.link.addEventListener("focus", () => {
+      this._addEventListener("focus", menuItem.dom.link, () => {
         this.focusState = "self";
         this.currentChild = index;
 
@@ -1509,7 +1634,7 @@ class BaseMenu {
       });
     });
 
-    this.dom.menu.addEventListener("focusout", (event) => {
+    this._addEventListener("focusout", this.dom.menu, (event) => {
       if (
         this.currentEvent !== "keyboard" ||
         event.relatedTarget === null ||
@@ -1520,7 +1645,7 @@ class BaseMenu {
 
       this.focusState = "none";
 
-      if (this._closeChildrenOnBlur) this.closeChildren();
+      if (this._collapseChildrenOnBlur) this.collapseChildren();
     });
   }
 
@@ -1531,9 +1656,9 @@ class BaseMenu {
    *   all menu items in the entire menu structure (starting at the root menu) and
    *   then properly focus the clicked item.
    * - Adds a `click` listener to every submenu item that will properly
-   *   toggle the submenu open/closed.
+   *   expand or collapse the submenu.
    * - Collapses the root menu's submenus after a navigation link's click
-   *   handlers run if _closeChildrenOnActivation is true.
+   *   handlers run if _collapseChildrenOnActivation is true.
    * - Adds a `click` listener to the menu's controller
    *   (if the menu is the root menu) so when it is clicked it will properly
    *   toggle open/closed.
@@ -1557,7 +1682,7 @@ class BaseMenu {
 
       toggle.toggle();
 
-      if (toggle.isOpen) {
+      if (toggle.isExpanded) {
         menu.focusState = "self";
         toggle.elements.controlledMenu.focusState = "none";
       }
@@ -1565,9 +1690,12 @@ class BaseMenu {
 
     this.elements.menuItems.forEach((item, index) => {
       // Properly focus the current menu item.
-      item.dom.link.addEventListener(
+      this._addEventListener(
         "click",
+        item.dom.link,
         () => {
+          if (this.isTopLevel) this.dynamicHoverEnabled = true;
+
           this.currentEvent = "mouse";
           this.elements.rootMenu.blurChildren();
           this._clearTimeout();
@@ -1578,91 +1706,191 @@ class BaseMenu {
 
       // Properly toggle submenus open and closed.
       if (item.isSubmenuItem) {
-        item.elements.toggle.dom.toggle.addEventListener("click", (event) => {
-          this.currentEvent = "mouse";
-          toggleToggle(this, item.elements.toggle, event);
-        });
+        this._addEventListener(
+          "click",
+          item.elements.toggle.dom.trigger,
+          (event) => {
+            if (this.isTopLevel) this.dynamicHoverEnabled = true;
+
+            this.currentEvent = "mouse";
+
+            // The trigger may be inside the link. Its click does not reach the
+            // link's listener because toggling stops event propagation.
+            if (item.elements.toggle.dom.trigger !== item.dom.link) {
+              this.elements.rootMenu.blurChildren();
+              this._clearTimeout();
+              this.focusChild(index);
+            }
+
+            toggleToggle(this, item.elements.toggle, event);
+          }
+        );
       }
     });
 
-    if (this._closeChildrenOnActivation) {
+    if (this._collapseChildrenOnActivation) {
       // Listen on the menu so the click bubbles through the link's own
       // handlers first, including application handlers added after initialization.
-      this.dom.menu.addEventListener("click", (event) => {
+      this._addEventListener("click", this.dom.menu, (event) => {
         const isNavigationLink = this.elements.menuItems.some(
           (item) => !item.isSubmenuItem && item.dom.link.contains(event.target)
         );
 
         if (isNavigationLink) {
-          this.elements.rootMenu.closeChildren();
+          this.elements.rootMenu.collapseChildren();
         }
       });
     }
 
-    // Open the this menu if it's controller is clicked.
+    // Toggle this menu open or closed when its controller is clicked.
     if (this.isTopLevel && this.elements.controller) {
-      this.elements.controller.dom.toggle.addEventListener("click", (event) => {
-        this.currentEvent = "mouse";
-        toggleToggle(this, this.elements.controller, event);
-      });
+      this._addEventListener(
+        "click",
+        this.elements.controller.dom.trigger,
+        (event) => {
+          this.currentEvent = "mouse";
+          toggleToggle(this, this.elements.controller, event);
+        }
+      );
     }
 
-    // If the menu has no open children, set hasOpened to false.
-    document.addEventListener("click", (event) => {
+    // If the menu has no open children, set dynamicHoverEnabled to false.
+    this._addEventListener("click", document, (event) => {
       if (this.focusState !== "none") {
         this.currentEvent = "mouse";
 
-        if (
-          !this.dom.menu.contains(event.target) &&
-          !this.dom.menu !== event.target
-        ) {
-          this.elements.rootMenu.hasOpened = this.elements.submenuToggles.some(
-            (toggle) => toggle.isOpen
-          );
+        if (!this.dom.menu.contains(event.target)) {
+          this.elements.rootMenu.dynamicHoverEnabled =
+            this.elements.submenuToggles.some((toggle) => toggle.isExpanded);
         }
       }
     });
   }
 
   /**
+   * Suspends dynamic hover and cancels pending hover actions until mouse movement.
+   * The root owns the temporary listener, including movement outside the menu.
+   *
+   * @protected
+   */
+  _suspendDynamicHover() {
+    const menus = [this];
+    for (const menu of menus) {
+      menu._clearTimeout();
+      menus.push(
+        ...menu.elements.submenuToggles.map(
+          (toggle) => toggle.elements.controlledMenu
+        )
+      );
+    }
+
+    if (this._hoverResumeListener) return;
+
+    this._hoverResumeListener = (event) => {
+      if (event.pointerType === "pen" || event.pointerType === "touch") return;
+
+      this._removeEventListener(
+        "pointermove",
+        document,
+        this._hoverResumeListener
+      );
+      this._hoverResumeListener = null;
+
+      if (this.hoverType !== "dynamic" || !this.dynamicHoverEnabled) return;
+
+      // Search the existing menu items, including links containing an icon or span.
+      const menus = [this];
+      for (const menu of menus) {
+        const index = menu.elements.menuItems.findIndex((item) =>
+          item.dom.link.contains(event.target)
+        );
+
+        if (index !== -1) {
+          menu._handleDynamicHover(menu.elements.menuItems[index], index);
+          return;
+        }
+
+        menus.push(
+          ...menu.elements.submenuToggles.map(
+            (toggle) => toggle.elements.controlledMenu
+          )
+        );
+      }
+    };
+    this._addEventListener("pointermove", document, this._hoverResumeListener);
+  }
+
+  /**
+   * Updates selection, focus, and submenus for an item during dynamic hover.
+   * Used by pointerenter and the first mouse movement after keyboard interaction.
+   *
+   * @protected
+   *
+   * @param {BaseMenuItem} menuItem - The hovered menu item.
+   * @param {number} index - The item's index within this menu.
+   */
+  _handleDynamicHover(menuItem, index) {
+    if (
+      !this.dynamicHoverEnabled ||
+      this.elements.rootMenu._hoverResumeListener
+    )
+      return;
+
+    this.currentChild = index;
+
+    this.currentEvent = "mouse";
+    this.elements.rootMenu.blurChildren();
+    this.focusCurrentChild();
+
+    if (menuItem.isSubmenuItem) {
+      if (this.enterDelay > 0) {
+        this._setTimeout(() => {
+          menuItem.elements.toggle.preview();
+        }, this.enterDelay);
+      } else {
+        menuItem.elements.toggle.preview();
+      }
+    } else if (this.enterDelay > 0) {
+      this._setTimeout(() => {
+        this.collapseChildren();
+      }, this.enterDelay);
+    } else {
+      this.collapseChildren();
+    }
+  }
+
+  /**
    * Handles hover events throughout the menu for proper use.
    *
-   * Adds `pointerenter` listeners to all menu items and `pointerleave` listeners
-   * to all submenu items which function differently depending on
-   * the menu's hover type.
-   *
-   * Before executing anything, the event is checked to make sure the event wasn't
-   * triggered by a pen or touch.
+   * Events triggered by a pen or touch are ignored.
+   * `pointerenter` actions use enterDelay, and `pointerleave` actions use leaveDelay.
+   * A delay of -1 uses hoverDelay. A delay of 0 runs the action immediately.
    *
    * <strong>Hover Type "on"</strong>
-   * - When a `pointerenter` event triggers on any menu item the menu's
-   *    current child value will change to that
-   *   menu item.
-   * - When a `pointerenter` event triggers on a submenu item the
-   *   preview method for the submenu item's
-   *   toggle will be called.
-   * - When a `pointerleave` event triggers on an open submenu item the
-   *   close method for the submenu item's toggle
-   *   will be called after a delay set by the menu's hover delay.
+   * - When a `pointerenter` event triggers on a menu item's link or toggle, updates the
+   *   menu's current child and focus state without moving keyboard focus.
+   * - When the item has a submenu, calls its toggle's preview method after enterDelay.
+   * - When a `pointerleave` event triggers on an item containing a submenu, calls its
+   *   toggle's collapse method after leaveDelay.
+   * - Re-entering an item containing a submenu cancels its pending hover timeout when
+   *   leaveDelay is greater than 0.
    *
    * <strong>Hover Type "dynamic"</strong>
-   * - When a `pointerenter` event triggers on any menu item the menu's
-   *   current child value will change to that menu item.
-   * - When a `pointerenter` event triggers on any menu item, and the menu's
-   *   focus state is not "none", the menu item
-   *   will be focused.
-   * - When a `pointerenter` event triggers on a submenu item, and a submenu is
-   *   already open, the preview method for the submenu item's toggle will be called.
-   * - When a `pointerenter` event triggers on a non-submenu item, and a submenu
-   *   is already open, the closeChildren method for the menu will be called.
-   * - When a `pointerenter` event triggers on a submenu item, and no submenu is
-   *   open, no submenu-specific methods will be called.
-   * - When a `pointerleave` event triggers on an open submenu item that is not a
-   *   root-level submenu item the close method for the submenu item's toggle
-   *   will be called and the submenu item will be focused after a delay set by
-   *   the menu's hover delay.
-   * - When a `pointerleave` event triggers on an open submenu item that is a
-   *   root-level submenu item no submenu-specific methods will be called.
+   * - When a `pointerenter` event triggers on a menu item's link or toggle, updates the
+   *   menu's current child.
+   * - Once dynamic hover is enabled, updates the menu's focus state and moves focus
+   *   to the hovered item.
+   * - When the root menu's dynamicHoverEnabled value is `true`, previews the
+   *   item's submenu after enterDelay. If the item has no submenu, calls collapseChildren
+   *   after enterDelay instead.
+   * - When dynamicHoverEnabled is `false`, hovering an item
+   *   does not change selection, focus, or submenu state.
+   * - Keyboard interaction suspends dynamic hover until the mouse moves, including
+   *   when a submenu appears beneath a stationary pointer.
+   * - Leaving an item containing a submenu does not collapse it. When hover is not
+   *   suspended, sets currentEvent to "mouse" after leaveDelay.
+   * - Re-entering an item containing a submenu cancels its pending hover timeout when
+   *   leaveDelay is greater than 0.
    *
    * <strong>Hover Type "off"</strong>
    * All `pointerenter` and `pointerleave` events are ignored.
@@ -1671,7 +1899,7 @@ class BaseMenu {
    */
   _handleHover() {
     this.elements.menuItems.forEach((menuItem, index) => {
-      menuItem.dom.link.addEventListener("pointerenter", (event) => {
+      this._addEventListener("pointerenter", menuItem.dom.link, (event) => {
         // Exit out of the event if it was not made by a mouse.
         if (event.pointerType === "pen" || event.pointerType === "touch") {
           return;
@@ -1684,7 +1912,6 @@ class BaseMenu {
 
           if (menuItem.isSubmenuItem) {
             if (this.enterDelay > 0) {
-              this._clearTimeout();
               this._setTimeout(() => {
                 menuItem.elements.toggle.preview();
               }, this.enterDelay);
@@ -1693,63 +1920,35 @@ class BaseMenu {
             }
           }
         } else if (this.hoverType === "dynamic") {
-          this.currentChild = index;
-
-          if (!this.isTopLevel || this.focusState !== "none") {
-            this.currentEvent = "mouse";
-            this.elements.rootMenu.blurChildren();
-            this.focusCurrentChild();
-          }
-
-          if (!this.isTopLevel || this.hasOpened) {
-            this.currentEvent = "mouse";
-            this.elements.rootMenu.blurChildren();
-            this.focusCurrentChild();
-
-            if (menuItem.isSubmenuItem) {
-              if (this.enterDelay > 0) {
-                this._clearTimeout();
-                this._setTimeout(() => {
-                  menuItem.elements.toggle.preview();
-                }, this.enterDelay);
-              } else {
-                menuItem.elements.toggle.preview();
-              }
-            } else {
-              if (this.enterDelay > 0) {
-                this._clearTimeout();
-                this._setTimeout(() => {
-                  this.closeChildren();
-                }, this.enterDelay);
-              } else {
-                this.closeChildren();
-              }
-            }
-          }
+          this._handleDynamicHover(menuItem, index);
         }
       });
 
       if (menuItem.isSubmenuItem) {
-        menuItem.dom.item.addEventListener("pointerleave", (event) => {
+        this._addEventListener("pointerleave", menuItem.dom.item, (event) => {
           // Exit out of the event if it was not made by a mouse.
           if (event.pointerType === "pen" || event.pointerType === "touch") {
             return;
           }
 
+          if (
+            this.hoverType === "dynamic" &&
+            this.elements.rootMenu._hoverResumeListener
+          )
+            return;
+
           if (this.hoverType === "on") {
             if (this.leaveDelay > 0) {
-              this._clearTimeout();
               this._setTimeout(() => {
                 this.currentEvent = "mouse";
-                menuItem.elements.toggle.close();
+                menuItem.elements.toggle.collapse();
               }, this.leaveDelay);
             } else {
               this.currentEvent = "mouse";
-              menuItem.elements.toggle.close();
+              menuItem.elements.toggle.collapse();
             }
           } else if (this.hoverType === "dynamic") {
             if (this.leaveDelay > 0) {
-              this._clearTimeout();
               this._setTimeout(() => {
                 this.currentEvent = "mouse";
               }, this.leaveDelay);
@@ -1761,7 +1960,7 @@ class BaseMenu {
 
         // Clear hover timeouts any time the mouse enters an item with a submenu. This prevents the
         // menu from closing if the mouse leaves but then re-enters before leaveDelay has elapsed.
-        menuItem.dom.item.addEventListener("pointerenter", (event) => {
+        this._addEventListener("pointerenter", menuItem.dom.item, (event) => {
           // Exit out of the event if it was not made by a mouse.
           if (event.pointerType === "pen" || event.pointerType === "touch") {
             return;
@@ -1779,20 +1978,94 @@ class BaseMenu {
   }
 
   /**
+   * Moves focus to an item at a given index in a menu item's submenu.
+   *
+   * Selects the item immediately by default. Set defer to true to wait one
+   * animation frame for the submenu to open before selecting its child.
+   *
+   * Cancels a deferred move if focus moves away, the submenu closes, or another
+   * item becomes current before the frame runs.
+   *
+   * @protected
+   *
+   * @param {BaseMenuItem} menuItem                    - The item whose submenu will receive focus.
+   * @param {object}       [options = {}]              - The options for focusing the submenu.
+   * @param {number}       [options.childIndex = 0]    - The zero-based index of the child to focus.
+   * @param {boolean}      [options.defer = false]     - A flag to wait one animation frame before selecting the child.
+   */
+  _focusSubmenu(menuItem, { childIndex = 0, defer = false } = {}) {
+    this._cancelAnimationFrame("submenuFocus");
+
+    const submenu = menuItem.elements.childMenu;
+    submenu.currentEvent = this.currentEvent;
+
+    if (!defer) {
+      submenu.focusChild(childIndex);
+      return;
+    }
+
+    const focusedElement = document.activeElement;
+
+    // Wait until the submenu is visually open before focusing its child.
+    this._requestAnimationFrame(() => {
+      if (
+        this.currentMenuItem !== menuItem ||
+        this.currentEvent !== "keyboard" ||
+        !menuItem.elements.toggle.isExpanded ||
+        document.activeElement !== focusedElement
+      ) {
+        return;
+      }
+
+      submenu.focusChild(childIndex);
+    }, "submenuFocus");
+  }
+
+  /**
    * Handles keydown events throughout the menu for proper menu use.
+   *
+   * Ignores keydown events using Ctrl, Alt, or Meta.
    *
    * This method exists to assist the _handleKeyup method.
    *
+   * - Adds a `keydown` listener to the menu (if the menu is the root menu).
+   *   - Runs during event capture.
+   *   - Suspends dynamic hover until the mouse moves.
+   * - Adds a `keydown` listener to the menu's controller (if the menu is the root menu).
+   *   - Runs during event capture.
+   *   - Suspends dynamic hover until the mouse moves.
    * - Adds a `keydown` listener to the menu's controller (if the menu is the root menu).
    *   - Blocks propagation on "Space", "Enter", and "Escape" keys.
    *
    * @protected
    */
   _handleKeydown() {
+    if (this.isTopLevel) {
+      const suspendHover = (event) => {
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        if (this.hoverType === "dynamic") this._suspendDynamicHover();
+      };
+      this._addEventListener("keydown", this.dom.menu, suspendHover, {
+        capture: true,
+      });
+      if (this.elements.controller) {
+        this._addEventListener(
+          "keydown",
+          this.elements.controller.dom.controller,
+          suspendHover,
+          { capture: true }
+        );
+      }
+    }
+
     if (this.isTopLevel && this.elements.controller) {
-      this.elements.controller.dom.toggle.addEventListener(
+      this._addEventListener(
         "keydown",
+        this.elements.controller.dom.controller,
         (event) => {
+          // Leave shortcuts using Ctrl, Alt, or Meta to the browser or other handlers.
+          if (event.ctrlKey || event.altKey || event.metaKey) return;
+
           this.currentEvent = "keyboard";
 
           const key = keyPress(event);
@@ -1808,99 +2081,92 @@ class BaseMenu {
   /**
    * Handles keyup events throughout the menu for proper menu use.
    *
+   * Ignores keyup events using Ctrl, Alt, or Meta.
+   *
    * - Adds a `keyup` listener to the menu's controller (if the menu is the root menu).
    *   - Toggles the menu when the user hits "Space" or "Enter".
    *
    * @protected
    */
   _handleKeyup() {
+    this._addEventListener("keyup", this.dom.menu, () => {
+      this._cancelAnimationFrame("submenuFocus");
+    });
+
     if (this.isTopLevel && this.elements.controller) {
-      this.elements.controller.dom.toggle.addEventListener("keyup", (event) => {
-        this.currentEvent = "keyboard";
+      this._addEventListener(
+        "keyup",
+        this.elements.controller.dom.controller,
+        (event) => {
+          // Leave shortcuts using Ctrl, Alt, or Meta to the browser or other handlers.
+          if (event.ctrlKey || event.altKey || event.metaKey) return;
 
-        const key = keyPress(event);
+          this.currentEvent = "keyboard";
 
-        if (key === "Space" || key === "Enter") {
-          preventEvent(event);
-          this.elements.controller.toggle();
+          const key = keyPress(event);
 
-          // If the menu is open, focus the first child.
-          if (this.elements.controller.isOpen) {
-            this.focusFirstChild();
+          if (key === "Space" || key === "Enter") {
+            preventEvent(event);
+            this.elements.controller.toggle();
+
+            // If the menu is open, focus the first child.
+            if (this.elements.controller.isExpanded) {
+              this.focusFirstChild();
+            }
           }
         }
-      });
+      );
     }
   }
 
   /**
-   * Sets the transition durations of the menu and its descendants as CSS custom properties.
+   * Sets the transition durations of the menu as a CSS custom properties.
    *
    * The custom properties are:
    *   - `--am-transition-duration`,
-   *   - `--am-open-transition-duration`, and
-   *   - `--am-close-transition-duration`.
+   *   - `--am-expand-transition-duration`, and
+   *   - `--am-collapse-transition-duration`.
    *
    * The prefix of `am-` can be changed by setting the menu's prefix value.
    *
    * @protected
    */
-  _setTransitionDurations() {
+  _setCustomProps() {
     this.dom.menu.style.setProperty(
       `--${this.prefix}transition-duration`,
       `${this.transitionDuration}ms`
     );
 
     this.dom.menu.style.setProperty(
-      `--${this.prefix}open-transition-duration`,
-      `${this.openDuration}ms`
+      `--${this.prefix}expand-transition-duration`,
+      `${this.expandDuration}ms`
     );
 
     this.dom.menu.style.setProperty(
-      `--${this.prefix}close-transition-duration`,
-      `${this.closeDuration}ms`
+      `--${this.prefix}collapse-transition-duration`,
+      `${this.collapseDuration}ms`
     );
 
     this.elements.submenuToggles.forEach((toggle) => {
-      const menu = toggle.elements.controlledMenu;
-
-      // BaseMenu children may not be initialized yet.
-      if (menu.elements.rootMenu !== null) menu._setTransitionDurations();
+      toggle.elements.controlledMenu._setCustomProps();
     });
   }
 
   /**
-   * Focus the menu.
-   *
-   * Sets the menu's focus state to "self" and
-   * focusses the menu if the menu's shouldFocus
-   * value is `true`.
+   * Disposes of the menu, its controller, menu items, submenus, and submenu toggles.
    *
    * @public
    */
-  focus() {
-    this.focusState = "self";
+  dispose() {
+    this.elements.submenuToggles.forEach((toggle) => {
+      toggle.elements.controlledMenu.dispose();
+      toggle.dispose();
+    });
+    this.elements.menuItems.forEach((item) => item.dispose());
+    this.elements.controller?.dispose();
 
-    if (this.shouldFocus) {
-      this.dom.menu.focus();
-    }
-  }
-
-  /**
-   * Unfocus the menu.
-   *
-   * Sets the menu's focus state to "none"
-   * and blurs the menu if the menu's shouldFocus
-   * value is `true`.
-   *
-   * @public
-   */
-  blur() {
-    this.focusState = "none";
-
-    if (this.shouldFocus) {
-      this.dom.menu.blur();
-    }
+    super.dispose();
+    this._hoverResumeListener = null;
   }
 
   /**
@@ -1928,11 +2194,7 @@ class BaseMenu {
    * @param {number} index - The index of the child to focus.
    */
   focusChild(index) {
-    const indexCheck = isValidType("number", { index });
-
-    if (!indexCheck.status) {
-      throw indexCheck.error;
-    }
+    isValidType("number", { index });
 
     if (!Number.isInteger(index)) {
       throw new RangeError("index must be a finite integer.");
@@ -2031,12 +2293,12 @@ class BaseMenu {
   }
 
   /**
-   * Close all submenu children.
+   * Collapse all submenu children.
    *
    * @public
    */
-  closeChildren() {
-    this.elements.submenuToggles.forEach((toggle) => toggle.close());
+  collapseChildren() {
+    this.elements.submenuToggles.forEach((toggle) => toggle.collapse());
   }
 
   /**
